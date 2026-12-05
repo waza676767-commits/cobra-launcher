@@ -1,11 +1,6 @@
 package dev.mango.os.data
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
-import android.location.Geocoder
-import android.location.Location
-import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
 import dev.mango.os.core.Prefs
@@ -84,72 +79,32 @@ object WeatherRepo {
 
     val hasPlace: Boolean get() = !Prefs.weatherLat.isNaN() || Prefs.weatherUseLocation
 
+    /**
+     * Where to show weather for. "Automatic" needs no location permission: it uses the city of the
+     * phone's time zone (e.g. Europe/Bucharest → Bucharest). Or the city you picked in Settings.
+     */
     private fun resolvePlace(ctx: Context, done: (Double?, Double?, String) -> Unit) {
-        val useLoc = Prefs.weatherUseLocation &&
-            ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (useLoc) {
-            val lm = ctx.getSystemService(LocationManager::class.java)
-            val last = bestLast(lm)
-            if (last != null) {
-                placeName(ctx, last.latitude, last.longitude) { done(last.latitude, last.longitude, it) }
-                return
-            }
-            try {
-                lm.getCurrentLocation(LocationManager.NETWORK_PROVIDER, null, exec) { loc: Location? ->
-                    main.post {
-                        if (loc != null) placeName(ctx, loc.latitude, loc.longitude) { done(loc.latitude, loc.longitude, it) }
-                        else fallbackCity(done)
-                    }
-                }
-                return
-            } catch (e: Exception) {
-            }
+        if (!Prefs.weatherUseLocation) return fallbackCity(done)
+        val zone = java.util.TimeZone.getDefault().id
+        if (Prefs.weatherAutoZone == zone && !Prefs.weatherAutoLat.isNaN()) {
+            return done(Prefs.weatherAutoLat.toDouble(), Prefs.weatherAutoLon.toDouble(), Prefs.weatherAutoCity)
         }
-        fallbackCity(done)
+        val city = zone.substringAfterLast('/').replace('_', ' ')
+        if ('/' !in zone || zone.startsWith("Etc/") || city.isBlank()) return fallbackCity(done)
+        searchCity(city) { list ->
+            val c = list.firstOrNull() ?: return@searchCity fallbackCity(done)
+            Prefs.weatherAutoZone = zone
+            Prefs.weatherAutoLat = c.lat.toFloat()
+            Prefs.weatherAutoLon = c.lon.toFloat()
+            Prefs.weatherAutoCity = c.name
+            done(c.lat, c.lon, c.name)
+        }
     }
 
     private fun fallbackCity(done: (Double?, Double?, String) -> Unit) {
         val lat = Prefs.weatherLat
         val lon = Prefs.weatherLon
         if (lat.isNaN() || lon.isNaN()) done(null, null, "") else done(lat.toDouble(), lon.toDouble(), Prefs.weatherCity)
-    }
-
-    @Suppress("MissingPermission")
-    private fun bestLast(lm: LocationManager): Location? {
-        var best: Location? = null
-        for (p in listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
-            val l = try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } ?: continue
-            if (best == null || l.time > best.time) best = l
-        }
-        return best?.takeIf { System.currentTimeMillis() - it.time < 6 * 3600 * 1000L }
-    }
-
-    private fun placeName(ctx: Context, lat: Double, lon: Double, done: (String) -> Unit) {
-        if (!Geocoder.isPresent()) return done("My Location")
-        if (android.os.Build.VERSION.SDK_INT < 33) {
-            exec.execute {
-                val n = try {
-                    @Suppress("DEPRECATION")
-                    Geocoder(ctx, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull()?.locality
-                } catch (e: Exception) { null }
-                main.post { done(n ?: "My Location") }
-            }
-            return
-        }
-        try {
-            Geocoder(ctx, Locale.getDefault()).getFromLocation(lat, lon, 1, object : Geocoder.GeocodeListener {
-                override fun onGeocode(addresses: MutableList<android.location.Address>) {
-                    val a = addresses.firstOrNull()
-                    val n = a?.locality ?: a?.subAdminArea ?: a?.adminArea ?: "My Location"
-                    main.post { done(n) }
-                }
-                override fun onError(errorMessage: String?) {
-                    main.post { done("My Location") }
-                }
-            })
-        } catch (e: Exception) {
-            done("My Location")
-        }
     }
 
     private fun get(url: String): String {

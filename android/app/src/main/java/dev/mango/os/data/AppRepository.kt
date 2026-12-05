@@ -137,18 +137,11 @@ object AppRepository {
         }
     }
 
-    fun uninstall(ctx: Context, key: String) {
-        val e = apps[key] ?: return
-        try {
-            ctx.startActivity(
-                Intent(Intent.ACTION_DELETE, Uri.parse("package:${e.pkg}"))
-                    .putExtra(Intent.EXTRA_USER, e.user)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (ex: Exception) {
-            openAppInfo(ctx, key)
-        }
-    }
+    /**
+     * Opens the app's page in Android settings, where its Uninstall button is. (Asking Android to
+     * uninstall directly would need an extra permission; this way Mango needs none.)
+     */
+    fun uninstall(ctx: Context, key: String) = openAppInfo(ctx, key)
 
     // App shortcuts (the "Compose", "New tab"… entries). Only allowed while Mango is the home app.
     fun shortcuts(key: String): List<ShortcutInfo> {

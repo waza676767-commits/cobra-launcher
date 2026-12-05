@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RectF
@@ -59,7 +58,7 @@ object DeviceState {
 @SuppressLint("ViewConstructor")
 abstract class GlassWidget(val home: HomeActivity, final override val item: WidgetItem?, private val pSx: Int = 2, private val pSy: Int = 2) :
     View(home), HasGlass, Editable {
-    protected val glass = GlassPainter()
+    protected val glass = GlassPainter(heavy = true)
     protected val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
     protected val p = Paint(Paint.ANTI_ALIAS_FLAG)
     protected val r = RectF()
@@ -307,9 +306,7 @@ class WeatherWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int 
         super.drawBackground(c)
         val wx = WeatherRepo.current
         val day = wx?.day ?: true
-        val top = if (day) 0x664A9DFF else 0x66162A5C
-        val bot = if (day) 0x332D6BD8 else 0x330A1430
-        sky.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), top, bot, Shader.TileMode.CLAMP)
+        sky.color = if (day) 0x4D3A86F0 else 0x5C0E1D45
         r.set(0f, 0f, width.toFloat(), height.toFloat())
         c.drawRoundRect(r, radius, radius, sky)
     }
@@ -399,7 +396,7 @@ class HostedWidgetFrame(private val home: HomeActivity, override val item: Widge
     private val long = Runnable { longPressed = true; home.onItemLongPress(this, rawX, rawY) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val glass = GlassPainter()
+    private val glass = GlassPainter(heavy = true)
 
     init {
         setWillNotDraw(false)

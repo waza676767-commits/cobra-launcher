@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 /** Bottom sheet listing Mango widgets (with live previews) and widgets from installed apps. */
 @SuppressLint("ViewConstructor")
 class WidgetPicker(private val home: HomeActivity) : FrameLayout(home) {
-    private val sheet = GlassPanel(home)
+    private val sheet = GlassPanel(home, heavy = true)
     private val scroll = ScrollView(home)
     private val list = LinearLayout(home)
     private val spring = Spring(580f, 0.92f, 0.001f)

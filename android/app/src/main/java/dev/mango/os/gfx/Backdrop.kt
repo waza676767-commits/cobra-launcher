@@ -30,6 +30,9 @@ object Backdrop {
         private set
     var blurred: Bitmap? = null
         private set
+    /** Lighter blur (1/5 scale) for Liquid Glass, which is clearer than the old frosted panels. */
+    var frost: Bitmap? = null
+        private set
     /** 0 = dark, 1 = bright: average brightness of the top of the wallpaper (status bar icons). */
     var topLuminance = 0f
         private set
@@ -64,11 +67,13 @@ object Backdrop {
         exec.execute {
             val bmp = try { load(app, id, w, h) } catch (t: Throwable) { null } ?: return@execute
             val blur = makeBlur(bmp)
+            val fr = makeFrost(bmp)
             val lum = topLum(blur)
             main.post {
                 if (requested == want) {
                     full = bmp
                     blurred = blur
+                    frost = fr
                     topLuminance = lum
                     loadedId = id
                     checkSystem(app)
@@ -104,6 +109,16 @@ object Backdrop {
         p.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.4f) })
         Canvas(small).drawBitmap(mid, null, Rect(0, 0, bw, bh), p)
         return Blur.blur(small, 5)
+    }
+
+    fun makeFrost(src: Bitmap): Bitmap {
+        val bw = max(8, src.width / 5)
+        val bh = max(8, src.height / 5)
+        val small = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        p.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.25f) })
+        Canvas(small).drawBitmap(Bitmap.createScaledBitmap(src, max(16, src.width / 2), max(16, src.height / 2), true), null, Rect(0, 0, bw, bh), p)
+        return Blur.blur(small, 3)
     }
 
     private fun topLum(b: Bitmap): Float {
@@ -183,7 +198,6 @@ object Backdrop {
         exec.execute {
             val wid = try {
                 val wm = WallpaperManager.getInstance(app)
-                try { wm.suggestDesiredDimensions(bmp.width, bmp.height) } catch (t: Throwable) {}
                 wm.setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
             } catch (t: Throwable) {
                 -1

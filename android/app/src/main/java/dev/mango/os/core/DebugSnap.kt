@@ -28,16 +28,33 @@ object DebugSnap {
         }
     }
 
+    /** Compiles the Liquid Glass shaders and sets every uniform on a GPU canvas: throws if any is wrong. */
+    private fun glassTest(v: android.view.View): String = try {
+        val node = android.graphics.RenderNode("glass-test")
+        node.setPosition(0, 0, 400, 200)
+        val rc = node.beginRecording()
+        dev.mango.os.gfx.GlassPainter().drawRoundRect(rc, v, 0f, 0f, 400f, 200f, 60f)
+        dev.mango.os.gfx.GlassPainter(heavy = true).drawRoundRect(rc, v, 10f, 10f, 300f, 120f, 0f)
+        dev.mango.os.gfx.GlassPainter().drawPath(rc, v, android.graphics.Path().apply { addCircle(100f, 100f, 80f, android.graphics.Path.Direction.CW) }, 20f, 20f, 160f, 160f)
+        node.endRecording()
+        "ok hw=${rc.isHardwareAccelerated} shader=${dev.mango.os.gfx.GlassPainter.shaderState()}"
+    } catch (t: Throwable) { t.stackTraceToString() }
+
     fun attach(a: Activity, name: String): BroadcastReceiver? {
         if (!BuildConfig.DEBUG) return null
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 val v = a.window.decorView
                 if (v.width == 0) return
+                File(a.filesDir, "glass-test.txt").writeText(glassTest(v))
+                // PixelCopy reads the window as the GPU drew it, so shaders show up as on screen
                 val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
                 try {
-                    v.draw(Canvas(b))
-                    File(a.filesDir, "snap-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    android.view.PixelCopy.request(a.window, b, { res ->
+                        if (res == android.view.PixelCopy.SUCCESS) {
+                            File(a.filesDir, "snap-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        } else File(a.filesDir, "snap-$name.txt").writeText("PixelCopy failed: $res")
+                    }, android.os.Handler(android.os.Looper.getMainLooper()))
                 } catch (e: Exception) {
                     File(a.filesDir, "snap-$name.txt").writeText(e.stackTraceToString())
                 }

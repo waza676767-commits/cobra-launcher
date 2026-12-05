@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -181,9 +180,7 @@ object IconFactory {
     }
 
     private fun darkBackground(c: Canvas, s: Int) {
-        val p = Paint()
-        p.shader = LinearGradient(0f, 0f, 0f, s.toFloat(), 0xFF2C2C30.toInt(), 0xFF101012.toInt(), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, s.toFloat(), s.toFloat(), p)
+        c.drawColor(0xFF1C1C1E.toInt())
     }
 
     /**
@@ -333,15 +330,12 @@ object IconFactory {
         return if (total == 0) 0f else opaque / total.toFloat()
     }
 
-    /** Subtle top sheen + rim light, the "liquid" finish. */
+    /** A hairline edge so dark icons don't melt into a dark wallpaper. Flat, no sheen. */
     private fun gloss(c: Canvas, path: Path, s: Int) {
-        val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
-        sheen.shader = LinearGradient(0f, 0f, 0f, s * 0.55f, 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-        c.drawPath(path, sheen)
         val rim = Paint(Paint.ANTI_ALIAS_FLAG)
         rim.style = Paint.Style.STROKE
-        rim.strokeWidth = s * 0.018f
-        rim.shader = LinearGradient(0f, 0f, s * 0.7f, s.toFloat(), intArrayOf(0x73FFFFFF, 0x0AFFFFFF, 0x26FFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        rim.strokeWidth = s * 0.012f
+        rim.color = 0x1AFFFFFF
         val inset = rim.strokeWidth / 2f
         val p2 = Path()
         Squircle.into(p2, inset, inset, s - inset * 2)

@@ -72,7 +72,8 @@ object Theme {
         val saver = Prefs.autoLowPower && (ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true)
         reduceTransparency = Prefs.reduceTransparency || saver
         reduceMotion = Prefs.reduceMotion || saver
-        animSpeed = Prefs.animSpeed
+        // a touch quicker than 1:1 everywhere: springs settle sooner and fades are shorter
+        animSpeed = Prefs.animSpeed * 1.18f
         Ui.scale = Prefs.uiScale
     }
 

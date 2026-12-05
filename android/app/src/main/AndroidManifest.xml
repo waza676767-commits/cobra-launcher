@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- weather widget (Open-Meteo, no account needed) -->
+    <!-- Weather (Open-Meteo, no account). The only permissions Mango asks for: nothing the user
+         has to approve. Calls / music / messages come from Notification Access, the Dynamic Island
+         from its accessibility switch; both are optional and turned on in the welcome screen. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- "Uninstall" in the long-press menu -->
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- puts the Mango wallpaper behind apps too, so closing an app doesn't flash another wallpaper -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
-    <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
 
     <!-- Only the apps a home screen needs to see: launchable apps, widget providers, and the
          default phone / messages / browser / camera for the starting dock. -->
@@ -103,6 +101,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".home.WelcomeActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Mango.Settings" />
 
         <activity
             android:name=".lock.LockActivity"

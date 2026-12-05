@@ -10,8 +10,12 @@ modify One UI, so you can switch between Mango OS and One UI Home whenever you w
 2. If Samsung blocks the install, it's **Auto Blocker**: Settings › Security and privacy ›
    Auto Blocker → off, install, then turn it back on. If Google Play Protect asks, tap
    **More details › Install anyway**. Both appear for any APK that isn't from an app store.
-3. Open **Mango OS** from the app drawer. Tap **Set** on the banner, then choose **Mango OS** and
-   **Set as default** in Samsung's sheet.
+3. Open **Mango OS** from the app drawer. A short setup screen lists three switches: **Home Screen**,
+   **Notifications** and **Dynamic Island**. Each is optional, and each gets a green tick once it's on.
+   If Android says "Restricted setting", the screen shows the four taps that fix it
+   (App info › ⋮ › Allow restricted settings). You only do that once.
+
+Updating from 1.3: just install the new APK over it, no need to uninstall.
 
 If you had the earlier test version (**Aura**), uninstall it: Mango OS is a separate app.
 
@@ -22,6 +26,32 @@ A newer APK only installs over the old one if both are signed with the same key.
 `mango.jks` and its password private (they're never committed). To make GitHub builds use the key,
 add the secrets `MANGO_KEYSTORE_B64` (`base64 -w0 mango.jks`) and `MANGO_KEY_PASSWORD`. Without them,
 the workflow signs with a temporary debug key, and you'd have to uninstall before installing that build.
+
+## What's new in 1.4
+
+- **Fewer permissions.** Mango asks for only two: Internet (weather) and Set wallpaper. Location,
+  "delete apps" and wallpaper-size permissions are gone. Weather finds your city from the phone's
+  time zone instead of GPS, or you pick one.
+- **First-run setup** with a checklist and plain steps for Android's "Restricted setting" block.
+  You never need to turn off antivirus or Play Protect for Mango to work, only Auto Blocker while
+  installing the APK (turn it back on right after).
+- **Liquid Glass.** Glass surfaces now bend the wallpaper at their edges like a lens, with a faint
+  colour split and a thin light rim that's brightest where the edge faces the light. Drawn by a GPU
+  shader, so it costs nothing on the CPU. Text-heavy glass (widgets, notifications, menus) keeps a
+  stronger blur so it stays readable.
+- **No gradients.** Icon sheen, the weather widget's sky, the lock screen clock and the lock screen
+  shading are flat now.
+- **Snappier.** Every spring and fade is about 18% quicker at the default speed.
+
+## Permissions
+
+| What | Why | How |
+|---|---|---|
+| Internet | Weather | Granted at install |
+| Set wallpaper | Use the Mango wallpaper as the phone's | Granted at install |
+| Notification Access | Lock screen, badges, music, Dynamic Island calls and messages | Optional switch in setup |
+| Accessibility (Dynamic Island) | Drawing around the camera | Optional switch in setup |
+| Default Home app | Being your Home Screen | Optional, Android's own sheet |
 
 ## Switching between Mango OS and One UI Home
 
@@ -107,7 +137,7 @@ weather location, lock screen options, Dynamic Island, hidden apps, and motion &
   screen off.
 - No other services and no timers. Clock widgets refresh once a minute and
   only while visible. Weather updates at most every 30 minutes and only when a weather widget is
-  showing. It uses network location, not GPS.
+  showing. It uses no location at all: the city comes from your time zone, or the one you pick.
 - **Follow Power Saving** (on by default) turns on Reduce Motion and Reduce Transparency
   whenever One UI's Power saving is on.
 

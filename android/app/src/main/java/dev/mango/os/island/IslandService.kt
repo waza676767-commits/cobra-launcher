@@ -54,6 +54,16 @@ class IslandService : AccessibilityService(), IslandView.Host {
         /** Bottom edge (screen px) of the resting island, 0 when there is none: the lock screen keeps clear of it. */
         var restingBottom = 0
             private set
+
+        /** Opens this service's own Accessibility page (or the list, where that page can't be opened directly). */
+        fun openSettings(ctx: android.content.Context) {
+            val cn = android.content.ComponentName(ctx, IslandService::class.java).flattenToString()
+            val detail = android.content.Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                .putExtra(android.content.Intent.EXTRA_COMPONENT_NAME, cn)
+            try { ctx.startActivity(detail) } catch (e: Exception) {
+                try { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e2: Exception) {}
+            }
+        }
     }
 
     private lateinit var wm: WindowManager

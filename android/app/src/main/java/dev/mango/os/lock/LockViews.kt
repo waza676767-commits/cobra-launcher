@@ -8,7 +8,6 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LightingColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -88,7 +87,7 @@ class ClockView(ctx: Context) : View(ctx) {
         }
     }
 
-    /** Frosted glass digits: blurred wallpaper (brightened) + white gradient + bright rim. */
+    /** Glass digits: blurred wallpaper (brightened) + a flat white veil + bright rim. */
     private fun glassText(c: Canvas, time: String, base: Float) {
         tp.typeface = Ui.font(600)
         tp.style = Paint.Style.FILL
@@ -106,9 +105,10 @@ class ClockView(ctx: Context) : View(ctx) {
             tp.clearShadowLayer()
             tp.colorFilter = null
         }
-        tp.shader = LinearGradient(0f, base - clockSize * 0.75f, 0f, base, 0xB3FFFFFF.toInt(), 0x59FFFFFF, Shader.TileMode.CLAMP)
-        c.drawText(time, width / 2f, base, tp)
         tp.shader = null
+        tp.color = 0x8CFFFFFF.toInt()
+        c.drawText(time, width / 2f, base, tp)
+        tp.color = Color.WHITE
         // bright rim: stroke the merged outline (stroking text directly shows the font's inner overlaps)
         val key = "$time|${tp.textSize}|$width"
         if (key != outlineKey) {
@@ -118,7 +118,7 @@ class ClockView(ctx: Context) : View(ctx) {
             outline.op(Path(), Path.Op.UNION)
         }
         rim.strokeWidth = 1.4f.dp
-        rim.shader = LinearGradient(0f, base - clockSize * 0.75f, 0f, base, 0xF2FFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
+        rim.color = 0xCCFFFFFF.toInt()
         c.drawPath(outline, rim)
     }
 
@@ -212,8 +212,8 @@ class NotifCard(ctx: Context, private val host: LockActivity) : View(ctx) {
     var onTap: (() -> Unit)? = null
     var onDismiss: (() -> Unit)? = null
 
-    private val glass = GlassPainter()
-    private val back1 = GlassPainter()
+    private val glass = GlassPainter(heavy = true)
+    private val back1 = GlassPainter(heavy = true)
     private val tTitle = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val tBody = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val tTime = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.RIGHT }
@@ -384,7 +384,7 @@ class NotifCard(ctx: Context, private val host: LockActivity) : View(ctx) {
 
 /** Now playing: artwork, title, artist and controls for the active media session. */
 class MediaCard(ctx: Context) : View(ctx) {
-    private val glass = GlassPainter()
+    private val glass = GlassPainter(heavy = true)
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val shader = Paint(Paint.ANTI_ALIAS_FLAG)

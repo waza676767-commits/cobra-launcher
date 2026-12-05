@@ -90,13 +90,21 @@ object Prefs {
     var islandUnlock by bool("islandUnlock", true)
 
     // Weather
+    /** true = Automatic (the time zone's city, no location permission needed). */
     var weatherUseLocation by bool("weatherUseLocation", true)
+    var weatherAutoZone by str("weatherAutoZone", "")
+    var weatherAutoCity by str("weatherAutoCity", "")
+    var weatherAutoLat by float("weatherAutoLat", Float.NaN)
+    var weatherAutoLon by float("weatherAutoLon", Float.NaN)
     var weatherCity by str("weatherCity", "")
     var weatherLat by float("weatherLat", Float.NaN)
     var weatherLon by float("weatherLon", Float.NaN)
     var weatherUnit by str("weatherUnit", "c")
     var weatherCache by str("weatherCache", "")
     var weatherTime by long("weatherTime", 0L)
+
+    // First run
+    var onboarded by bool("onboarded", false)
 
     fun launchCount(key: String) = usage.getInt(key, 0)
     fun countLaunch(key: String) { usage.edit().putInt(key, usage.getInt(key, 0) + 1).apply() }

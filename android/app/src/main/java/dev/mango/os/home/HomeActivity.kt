@@ -176,6 +176,11 @@ class HomeActivity : Activity() {
         updateSystemBars()
         handleIntent(intent)
         snapReceiver = dev.mango.os.core.DebugSnap.attach(this, "home")
+        if (!Prefs.onboarded) root.post {
+            // people updating with everything already on never see it
+            if (HomeSwitch.isDefault(this) && NotificationHub.hasAccess(this) && dev.mango.os.island.IslandService.running) Prefs.onboarded = true
+            else if (!isFinishing) WelcomeActivity.open(this)
+        }
     }
 
     override fun onDestroy() {
@@ -242,8 +247,8 @@ class HomeActivity : Activity() {
             rebuildAll()
         }
         if (returning && !Theme.reduceMotion) {
-            content.scaleX = 1.06f; content.scaleY = 1.06f; content.alpha = 0.8f
-            content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Ui.ms(300)).setInterpolator(Ui.easeOut).withLayer().start()
+            content.scaleX = 1.05f; content.scaleY = 1.05f; content.alpha = 0.85f
+            content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Ui.ms(260)).setInterpolator(Ui.easeOut).withLayer().start()
             if (dev.mango.os.core.MotionBlur.enabled) {
                 // zoom blur that clears as the icons settle
                 val a = android.animation.ValueAnimator.ofFloat(1f, 0f)
@@ -1078,7 +1083,7 @@ class HomeActivity : Activity() {
     // ------------------------------------------------------------------ setup banner
 
     private fun updateBanner() {
-        val show = !HomeSwitch.isDefault(this) && !Prefs.setupBannerHidden
+        val show = Prefs.onboarded && !HomeSwitch.isDefault(this) && !Prefs.setupBannerHidden
         if (show && banner == null) {
             val b = SetupBanner(this)
             banner = b
@@ -1100,7 +1105,7 @@ class HomeActivity : Activity() {
     /** "Make Mango OS your Home Screen" card, shown while One UI Home is still the default. */
     @SuppressLint("ViewConstructor")
     class SetupBanner(private val home: HomeActivity) : View(home), HasGlass {
-        private val glass = GlassPainter()
+        private val glass = GlassPainter(heavy = true)
         private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
         private val btn = RectF()
         private val close = RectF()

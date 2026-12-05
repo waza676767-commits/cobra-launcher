@@ -49,8 +49,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** A rounded glass panel that hosts children. */
-open class GlassPanel(ctx: Context) : FrameLayout(ctx), HasGlass {
-    val glass = GlassPainter()
+open class GlassPanel(ctx: Context, heavy: Boolean = false) : FrameLayout(ctx), HasGlass {
+    val glass = GlassPainter(heavy)
     var radius = 28.dp
     init { setWillNotDraw(false) }
     override fun onDraw(c: Canvas) {
@@ -546,7 +546,7 @@ class SearchResults(private val home: HomeActivity) : ViewGroup(home) {
     private var keys: List<String> = emptyList()
     private var q = ""
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val glass = GlassPainter()
+    private val glass = GlassPainter(heavy = true)
     private val webRect = RectF()
     private var header = "Suggestions"
 
@@ -740,7 +740,7 @@ class PopupMenu(private val home: HomeActivity) : FrameLayout(home) {
         }
     }
 
-    private inner class MenuPanel : GlassPanel(home) {
+    private inner class MenuPanel : GlassPanel(home, heavy = true) {
         private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
         private val sep = Paint()
         private val hl = Paint(Paint.ANTI_ALIAS_FLAG)

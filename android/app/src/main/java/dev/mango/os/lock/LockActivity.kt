@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
@@ -339,8 +338,7 @@ class LockActivity : Activity() {
             dst.set(0, 0, width, height)
             val b = Backdrop.full
             if (b == null) c.drawColor(Color.BLACK) else c.drawBitmap(b, null, dst, p)
-            shade.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), intArrayOf(0x40000000, 0x00000000, 0x00000000, 0x59000000), floatArrayOf(0f, 0.3f, 0.6f, 1f), Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shade)
+            c.drawColor(0x1F000000)
         }
     }
 

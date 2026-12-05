@@ -1,6 +1,5 @@
 package dev.mango.os.settings
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
@@ -340,10 +339,11 @@ class SettingsActivity : Activity() {
         p.group {
             add(MangoCard(this@SettingsActivity).apply { setOnClickListener { push("about") } })
         }
-        if (!isDefault) {
+        val todo = listOf(!isDefault, !NotificationHub.hasAccess(this), !IslandService.running).count { it }
+        if (todo > 0) {
             p.group {
-                add(kit.row("Finish Setting Up", Glyph.HOME, green, subtitle = "Make Mango OS your Home Screen", chevron = true,
-                    accessory = Badge(this@SettingsActivity, "1")) { HomeSwitch.makeDefault(this@SettingsActivity) }, 60.dpi)
+                add(kit.row("Finish Setting Up", Glyph.HOME, green, subtitle = if (todo == 1 && !isDefault) "Make Mango OS your Home Screen" else "$todo steps left", chevron = true,
+                    accessory = Badge(this@SettingsActivity, "$todo")) { dev.mango.os.home.WelcomeActivity.open(this@SettingsActivity) }, 60.dpi)
             }
         }
         p.group(footer = "Opens Android's “Default home app” list. Pick One UI Home to go back, or Mango to come back. You can also add the “Switch Home” tile to Quick Settings.") {
@@ -541,11 +541,9 @@ class SettingsActivity : Activity() {
         p.group(footer = "Mango has Weather, Clock, Calendar and Batteries widgets in small, medium and large sizes, and can show widgets from your other apps too. Long-press the Home Screen and tap + to add one.") {
             button("Add a Widget") { openHome("widgets") }
         }
-        val hasLoc = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        p.group("Weather", footer = "Weather from Open-Meteo. Updates at most every 30 minutes, and only while a weather widget is on screen. Location uses the phone's network position (no GPS).") {
-            toggle("Use My Location", Prefs.weatherUseLocation && hasLoc, Glyph.LOCATION, blue) { on ->
+        p.group("Weather", footer = "Weather from Open-Meteo. Updates at most every 30 minutes, and only while a weather widget is on screen. Automatic uses your time zone's city, so Mango needs no location permission.") {
+            toggle("Automatic City", Prefs.weatherUseLocation, Glyph.LOCATION, blue, if (Prefs.weatherUseLocation && Prefs.weatherAutoCity.isNotEmpty()) Prefs.weatherAutoCity else null) { on ->
                 Prefs.weatherUseLocation = on
-                if (on && !hasLoc) requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
                 Prefs.weatherTime = 0L
                 WeatherRepo.refreshIfStale(this@SettingsActivity, force = true)
             }
@@ -713,7 +711,7 @@ class SettingsActivity : Activity() {
         val on = IslandService.running
         if (!on) {
             p.group(footer = "Android only lets an accessibility service draw around the camera, above the status bar. Mango's reads nothing on your screen: it only learns which app is open, so that app's own activity isn't shown twice.\n\nIf the switch is greyed out: App info › ⋮ (top-right) › “Allow restricted settings”, then try again.") {
-                nav("Turn On Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), "Off", "Accessibility › Installed apps › Mango Dynamic Island") { openIslandSettings() }
+                nav("Turn On Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), "Off", "Accessibility › Installed apps › Mango Dynamic Island") { IslandService.openSettings(this@SettingsActivity) }
                 nav("App Info", Glyph.INFO, gray) {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }
@@ -769,14 +767,6 @@ class SettingsActivity : Activity() {
             }
         }
         return p
-    }
-
-    private fun openIslandSettings() {
-        val cn = android.content.ComponentName(this, IslandService::class.java).flattenToString()
-        val detail = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, cn)
-        try { startActivity(detail) } catch (e: Exception) {
-            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e2: Exception) {}
-        }
     }
 
     private fun hidden(): Page {
@@ -839,15 +829,6 @@ class SettingsActivity : Activity() {
             }
         }
         if (requestCode == HomeSwitch.REQ_ROLE) refresh()
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_LOCATION) {
-            Prefs.weatherTime = 0L
-            WeatherRepo.refreshIfStale(this, force = true)
-            refresh()
-        }
     }
 
     // ------------------------------------------------------------------ custom rows
@@ -1070,6 +1051,5 @@ class SettingsActivity : Activity() {
     companion object {
         const val EXTRA_SECTION = "section"
         private const val REQ_PHOTO = 61
-        private const val REQ_LOCATION = 62
     }
 }
