@@ -420,7 +420,8 @@ class Workspace(val home: HomeActivity) : ViewGroup(home) {
                 velocity = velocity * 0.5f + ((l - oldl) / dt) * 0.5f
             }
             lastScrollTime = now
-            blurRadius = kotlin.math.min(abs(velocity) * 0.0038f, 11.dp)
+            val k = dev.mango.os.core.MotionBlur.scale
+            blurRadius = kotlin.math.min(abs(velocity) * 0.0038f * k, 11.dp * k)
             dev.mango.os.core.MotionBlur.apply(this, blurRadius, 0f)
             removeCallbacks(stopBlur)
             postDelayed(stopBlur, 48)

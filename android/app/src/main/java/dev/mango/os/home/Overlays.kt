@@ -555,7 +555,8 @@ class SearchResults(private val home: HomeActivity) : ViewGroup(home) {
     fun query(s: String) {
         q = s.trim()
         keys = if (q.isEmpty()) {
-            val top = Prefs.topLaunched(16).filter { AppRepository[it] != null }
+            val hidden = Prefs.hidden
+            val top = Prefs.topLaunched(16).filter { AppRepository[it] != null && it !in hidden }
             (top + AppRepository.visibleApps().map { it.key }).distinct().take(8)
         } else {
             val lq = q.lowercase()

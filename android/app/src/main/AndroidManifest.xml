@@ -126,6 +126,21 @@
             </intent-filter>
         </service>
 
+        <!-- Dynamic Island: an accessibility overlay is the only way to draw around the camera,
+             above the status bar. It reads no screen content. -->
+        <service
+            android:name=".island.IslandService"
+            android:exported="true"
+            android:label="@string/island_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/island_service" />
+        </service>
+
         <!-- Quick Settings tile: one tap to switch between Mango and One UI Home -->
         <service
             android:name=".tile.SwitchHomeTile"

@@ -118,7 +118,11 @@ class FrozenBlurView(a: Activity) : View(a) {
  * home. Only applied while moving, so it costs nothing at rest.
  */
 object MotionBlur {
-    val enabled: Boolean get() = Prefs.motionBlur && !Theme.reduceMotion
+    /** 0..1 from the Motion Blur slider (0 when off or with Reduce Motion). */
+    val strength: Float get() = if (Theme.reduceMotion || !Prefs.motionBlur) 0f else Prefs.blurStrength.coerceIn(0f, 1f)
+    val enabled: Boolean get() = strength > 0.02f
+    /** Multiplier for blur radii; 1 at the default strength. */
+    val scale: Float get() = strength / 0.6f
 
     /** [rx]/[ry] in pixels; below ~1.5 px the effect is removed. */
     fun apply(v: View, rx: Float, ry: Float) {

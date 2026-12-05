@@ -1,0 +1,749 @@
+package dev.mango.os.island
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.text.TextPaint
+import android.text.TextUtils
+import android.view.MotionEvent
+import android.view.View
+import dev.mango.os.core.Spring
+import dev.mango.os.core.Ui
+import dev.mango.os.core.dp
+import dev.mango.os.gfx.Glyph
+import dev.mango.os.gfx.Glyphs
+import dev.mango.os.gfx.Squircle
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * The Dynamic Island: a black pill around the camera that morphs (with a bouncy spring) into
+ * compact, split, alert and expanded shapes. Draws in a full-width, untouchable window; touches
+ * come from a small window that sits exactly over the island ([touch]).
+ */
+@SuppressLint("ViewConstructor")
+class IslandView(ctx: Context, private val host: Host) : View(ctx) {
+    interface Host {
+        fun islandBoundsChanged(island: RectF, bubble: RectF?, neededHeight: Int)
+        fun open(live: Live?, alert: Alert?)
+        fun runAction(a: Act)
+        fun media(action: String)
+        fun editStart()
+        fun editMoved(dxPx: Float, dyPx: Float)
+        fun editDone()
+    }
+
+    enum class Mode { HIDDEN, IDLE, COMPACT, EXPANDED, ALERT, MESSAGE, EDIT }
+
+    // geometry (screen px)
+    var cx = 0f
+    var top = 0f
+    var baseW = 0f
+    var baseH = 0f
+    var screenW = 0f
+    var editing = false
+    /** Show the resting pill even if "Show When Idle" is off (while resizing it in Settings). */
+    var peek = false
+
+    private var mode = Mode.HIDDEN
+    private var primary: Live? = null
+    private var secondary: Live? = null
+    private var alert: Alert? = null
+    private var expandedId: String? = null
+    private var hiddenByApp = false
+
+    // what was shown before (faded out while the new content fades in)
+    private var prevMode = Mode.HIDDEN
+    private var prevLive: Live? = null
+    private var prevAlert: Alert? = null
+
+    private val wS = Spring(430f, 0.72f, 0.5f)
+    private val hS = Spring(430f, 0.74f, 0.5f)
+    private val bubbleS = Spring(500f, 0.7f, 0.002f)
+    private val contentS = Spring(380f, 1f, 0.002f)
+    private val pressS = Spring(900f, 0.6f, 0.0005f)
+    private var w = 0f
+    private var h = 0f
+    private var bubble = 0f
+    private var content = 1f
+    private var press = 0f
+
+    private val black = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val bp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val r = RectF()
+    private val shape = RectF()
+    private val clip = Path()
+    private val sq = Path()
+    private val buttons = ArrayList<Pair<RectF, () -> Unit>>()
+
+    init {
+        wS.onUpdate = { w = it; invalidate() }
+        hS.onUpdate = { h = it; invalidate() }
+        bubbleS.onUpdate = { bubble = it; invalidate() }
+        contentS.onUpdate = { content = it; invalidate() }
+        pressS.onUpdate = { press = it; invalidate() }
+        val settle = { if (!wS.running && !hS.running && !bubbleS.running) reportBounds() }
+        wS.onEnd = settle
+        hS.onEnd = settle
+        bubbleS.onEnd = settle
+    }
+
+    val debugMode get() = "$mode w=${w.toInt()} h=${h.toInt()} primary=${primary?.id} second=${secondary?.id} alert=${alert?.kind}"
+
+    val isExpanded get() = mode == Mode.EXPANDED || mode == Mode.MESSAGE
+
+    /** Whether the island should take touches right now (an idle pill lets them through). */
+    val touchable get() = mode != Mode.HIDDEN && mode != Mode.IDLE
+
+    fun setHiddenByApp(hidden: Boolean) {
+        if (hidden == hiddenByApp) return
+        hiddenByApp = hidden
+        refresh()
+    }
+
+    fun expand(id: String) {
+        android.util.Log.w("IslandDbg", "expand $id")
+        expandedId = id
+        refresh()
+    }
+
+    fun collapse() {
+        android.util.Log.w("IslandDbg", "collapse from", Throwable())
+        if (mode == Mode.MESSAGE) IslandHub.dismissAlert()
+        expandedId = null
+        refresh()
+    }
+
+    // ------------------------------------------------------------------ state
+
+    private val side get() = baseH * 1.35f
+    private val compactW get() = baseW + 2 * side
+    private val expandedW get() = min(screenW - 20.dp, 430.dp)
+
+    private fun expandedH(l: Live?): Float = when (l?.kind) {
+        Kind.MEDIA -> 186.dp
+        Kind.NAV -> 116.dp
+        Kind.CALL -> 88.dp
+        Kind.TIMER -> 96.dp
+        Kind.ALARM -> if (l.actions.isNotEmpty()) 138.dp else 92.dp
+        else -> if (!l?.actions.isNullOrEmpty()) 132.dp else 92.dp
+    }
+
+    /** Re-evaluates what to show (call after the hub or settings change). */
+    fun refresh() {
+        val shown = IslandHub.shown()
+        val newAlert = IslandHub.alert
+        if (expandedId != null && shown.none { it.id == expandedId }) expandedId = null
+        val newPrimary = shown.firstOrNull()
+        val newSecondary = shown.getOrNull(1)
+        val newMode = when {
+            editing -> Mode.EDIT
+            hiddenByApp && newPrimary?.let { it.kind == Kind.CALL && it.incoming } != true && newAlert == null -> Mode.HIDDEN
+            newAlert != null -> if (newAlert.kind == AlertKind.MESSAGE) Mode.MESSAGE else Mode.ALERT
+            expandedId != null -> Mode.EXPANDED
+            newPrimary != null -> Mode.COMPACT
+            dev.mango.os.core.Prefs.islandIdle || peek -> Mode.IDLE
+            else -> Mode.HIDDEN
+        }
+        val focus = if (newMode == Mode.EXPANDED) shown.firstOrNull { it.id == expandedId } else newPrimary
+        val identityChanged = newMode != mode || focus?.id != primary?.id || newAlert !== alert
+        if (identityChanged) {
+            prevMode = mode; prevLive = primary; prevAlert = alert
+            contentS.snapTo(0f)
+            contentS.animateTo(1f)
+            if (mode != Mode.HIDDEN && newMode != Mode.HIDDEN) Ui.tick(this)
+        }
+        mode = newMode
+        primary = focus
+        secondary = if (newMode == Mode.COMPACT) newSecondary else null
+        alert = newAlert
+        val (tw, th) = when (newMode) {
+            Mode.HIDDEN -> baseW * 0.6f to baseH * 0.6f
+            Mode.IDLE, Mode.EDIT -> baseW to baseH
+            Mode.COMPACT -> compactW to baseH
+            Mode.ALERT -> alertW(newAlert!!) to baseH
+            Mode.MESSAGE -> expandedW to (if (newAlert?.actions.isNullOrEmpty()) 92.dp else 132.dp)
+            Mode.EXPANDED -> expandedW to expandedH(focus)
+        }
+        // grow the window first so nothing gets clipped while the shape springs out
+        host.islandBoundsChanged(rectFor(max(tw, w), max(th, h)), bubbleRect(), neededHeight(max(th, h)))
+        if (w == 0f) { wS.snapTo(tw); hS.snapTo(th) } else { wS.setValue(w); hS.setValue(h); wS.animateTo(tw); hS.animateTo(th) }
+        bubbleS.animateTo(if (secondary != null) 1f else 0f)
+        visibility = if (newMode == Mode.HIDDEN && w <= baseW * 0.61f) INVISIBLE else VISIBLE
+        if (newMode == Mode.HIDDEN) hideLater() else removeCallbacks(hideRun)
+        invalidate()
+    }
+
+    private val hideRun = Runnable { if (mode == Mode.HIDDEN) visibility = INVISIBLE }
+    private fun hideLater() { removeCallbacks(hideRun); postDelayed(hideRun, 260) }
+
+    private fun neededHeight(hh: Float) = (top + hh + 16.dp).toInt()
+
+    private fun rectFor(ww: Float, hh: Float) = RectF(cx - ww / 2f, top, cx + ww / 2f, top + hh)
+
+    private fun bubbleRect(): RectF? {
+        if (secondary == null) return null
+        val l = cx + compactW / 2f + 6.dp
+        return RectF(l, top, l + baseH, top + baseH)
+    }
+
+    /** Once the shape has settled: shrink the windows to it. */
+    private fun reportBounds() {
+        host.islandBoundsChanged(rectFor(w, h), bubbleRect(), neededHeight(h))
+        if (mode == Mode.HIDDEN) visibility = INVISIBLE
+    }
+
+    // ------------------------------------------------------------------ drawing
+
+    override fun onDraw(c: Canvas) {
+        buttons.clear()
+        if (w <= 0f) return
+        val sc = 1f + 0.035f * press
+        c.save()
+        c.scale(sc, sc, cx, top + h / 2f)
+        val radius = min(h / 2f, 46.dp)
+        shape.set(cx - w / 2f, top, cx + w / 2f, top + h)
+        c.drawRoundRect(shape, radius, radius, black)
+        if (mode == Mode.EDIT) {
+            p.style = Paint.Style.STROKE; p.strokeWidth = 2.dp; p.color = 0xFF0A84FF.toInt()
+            c.drawRoundRect(shape, radius, radius, p)
+            p.style = Paint.Style.FILL
+        }
+        // content, clipped to the shape
+        clip.reset()
+        clip.addRoundRect(shape, radius, radius, Path.Direction.CW)
+        c.save()
+        c.clipPath(clip)
+        val outA = (1f - content * 2.2f).coerceIn(0f, 1f)
+        val inA = ((content - 0.3f) / 0.7f).coerceIn(0f, 1f)
+        if (outA > 0f) drawContent(c, shape, prevMode, prevLive, prevAlert, outA, interactive = false)
+        if (inA > 0f) drawContent(c, shape, mode, primary, alert, inA, interactive = true)
+        c.restore()
+        // detached circle for a second activity
+        if (bubble > 0.02f && secondary != null) {
+            val d = baseH * bubble
+            val bx = cx + w / 2f + 6.dp + baseH / 2f
+            val by = top + baseH / 2f
+            c.drawCircle(bx, by, d / 2f, black)
+            r.set(bx - d * 0.3f, by - d * 0.3f, bx + d * 0.3f, by + d * 0.3f)
+            drawLeading(c, r, secondary!!, bubble)
+        }
+        c.restore()
+        scheduleTicks()
+    }
+
+    private fun drawContent(c: Canvas, rect: RectF, m: Mode, l: Live?, a: Alert?, alpha: Float, interactive: Boolean) {
+        when (m) {
+            Mode.COMPACT -> if (l != null) drawCompact(c, rect, l, alpha)
+            Mode.EXPANDED -> if (l != null) drawExpanded(c, rect, l, alpha, interactive)
+            Mode.ALERT -> if (a != null) drawAlert(c, rect, a, alpha)
+            Mode.MESSAGE -> if (a != null) drawMessage(c, rect, a, alpha, interactive)
+            Mode.EDIT -> {
+                text(c, "Drag · tap to finish", rect.centerX(), rect.centerY() + 4.dp, baseH * 0.3f, 600, Color.WHITE, alpha, Paint.Align.CENTER)
+            }
+            else -> {}
+        }
+    }
+
+    // ---- compact: something on the left, something on the right, the camera in the middle
+
+    private fun drawCompact(c: Canvas, rect: RectF, l: Live, alpha: Float) {
+        val inset = baseH * 0.2f
+        val s = baseH - inset * 2
+        r.set(rect.left + inset * 1.3f, rect.top + inset, rect.left + inset * 1.3f + s, rect.top + inset + s)
+        drawLeading(c, r, l, alpha)
+        val right = rect.right - inset * 1.4f
+        val cy = rect.centerY()
+        val ts = baseH * 0.42f
+        when (l.kind) {
+            Kind.MEDIA -> drawWave(c, right - s * 1.1f, cy, s * 1.1f, s * 0.8f, l.accent, alpha, l.playing)
+            Kind.CALL -> text(c, if (l.incoming) "Call" else if (l.showChrono) l.chrono() else "●", right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT)
+            Kind.TIMER, Kind.RECORDING, Kind.ONGOING -> text(c, if (l.showChrono || l.base > 0) l.chrono() else l.text.take(8), right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT)
+            Kind.ALARM -> text(c, "Alarm", right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT)
+            Kind.NAV -> text(c, l.title.take(9), right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT)
+            Kind.PROGRESS -> drawRing(c, right - s / 2f, cy, s * 0.42f, l, alpha)
+            Kind.FLASHLIGHT -> text(c, "On", right, cy + ts * 0.36f, ts, 600, 0xFFFFD60A.toInt(), alpha, Paint.Align.RIGHT)
+        }
+    }
+
+    /** Left-hand thing for an activity: artwork, app icon or a coloured symbol. */
+    private fun drawLeading(c: Canvas, box: RectF, l: Live, alpha: Float) {
+        val a = (alpha * 255).toInt()
+        when (l.kind) {
+            Kind.MEDIA -> {
+                val art = l.art
+                if (art != null) rounded(c, art, box, box.width() * 0.24f, a) else glyph(c, Glyph.NOTE, box, l.accent, alpha)
+            }
+            Kind.CALL -> glyph(c, Glyph.HANDSET, box, 0xFF30D158.toInt(), alpha)
+            Kind.TIMER -> glyph(c, Glyph.TIMER, box, 0xFFFF9F0A.toInt(), alpha)
+            Kind.ALARM -> glyph(c, Glyph.ALARM, box, 0xFFFF9F0A.toInt(), alpha)
+            Kind.RECORDING -> {
+                val pulse = 0.75f + 0.25f * sin(System.currentTimeMillis() / 300.0).toFloat()
+                p.color = 0xFFFF453A.toInt(); p.alpha = (a * pulse).toInt()
+                c.drawCircle(box.centerX(), box.centerY(), box.width() * 0.3f, p)
+            }
+            Kind.NAV -> l.art?.let { rounded(c, it, box, box.width() * 0.2f, a) } ?: glyph(c, Glyph.ARROW_UP, box, 0xFF30D158.toInt(), alpha)
+            Kind.FLASHLIGHT -> glyph(c, Glyph.FLASHLIGHT, box, 0xFFFFD60A.toInt(), alpha)
+            Kind.PROGRESS, Kind.ONGOING -> l.art?.let { appIcon(c, it, box, a) } ?: glyph(c, Glyph.DOWNLOAD, box, l.accent, alpha)
+        }
+    }
+
+    // ---- expanded (long press, incoming call, ringing alarm)
+
+    private fun drawExpanded(c: Canvas, rect: RectF, l: Live, alpha: Float, interactive: Boolean) {
+        val pad = 18.dp
+        val a = (alpha * 255).toInt()
+        when (l.kind) {
+            Kind.MEDIA -> {
+                val s = 58.dp
+                r.set(rect.left + pad, rect.top + pad, rect.left + pad + s, rect.top + pad + s)
+                l.art?.let { rounded(c, it, r, 12.dp, a) } ?: glyph(c, Glyph.NOTE, r, l.accent, alpha)
+                val tx = r.right + 14.dp
+                val artTop = r.top
+                val artBottom = r.bottom
+                val maxW = rect.right - pad - 44.dp - tx
+                text(c, l.title, tx, artTop + 24.dp, 16.dp, 600, Color.WHITE, alpha, maxW = maxW)
+                text(c, l.text, tx, artTop + 46.dp, 15.dp, 400, 0x99FFFFFF.toInt(), alpha, maxW = maxW)
+                drawWave(c, rect.right - pad - 30.dp, artTop + 22.dp, 30.dp, 22.dp, l.accent, alpha, l.playing)
+                // progress
+                val py = artBottom + 26.dp
+                val pos = l.musicPosition()
+                val bl = rect.left + pad + 44.dp
+                val br = rect.right - pad - 50.dp
+                text(c, fmt(pos), rect.left + pad, py + 4.dp, 12.dp, 500, 0x99FFFFFF.toInt(), alpha)
+                text(c, if (l.duration > 0) "-" + fmt(l.duration - pos) else "", rect.right - pad, py + 4.dp, 12.dp, 500, 0x99FFFFFF.toInt(), alpha, Paint.Align.RIGHT)
+                p.color = 0x40FFFFFF; p.alpha = (0x40 * alpha).toInt()
+                r.set(bl, py - 2.5f.dp, br, py + 2.5f.dp); c.drawRoundRect(r, 3.dp, 3.dp, p)
+                if (l.duration > 0) {
+                    p.color = Color.WHITE; p.alpha = a
+                    r.set(bl, py - 2.5f.dp, bl + (br - bl) * (pos.toFloat() / l.duration).coerceIn(0f, 1f), py + 2.5f.dp)
+                    c.drawRoundRect(r, 3.dp, 3.dp, p)
+                }
+                // controls
+                val cy = rect.bottom - pad - 18.dp
+                val mid = rect.centerX()
+                button(c, Glyph.PREV, mid - 74.dp, cy, 30.dp, Color.WHITE, alpha, interactive) { host.media("prev") }
+                button(c, if (l.playing) Glyph.PAUSE else Glyph.PLAY, mid, cy, 36.dp, Color.WHITE, alpha, interactive) { host.media(if (l.playing) "pause" else "play") }
+                button(c, Glyph.NEXT, mid + 74.dp, cy, 30.dp, Color.WHITE, alpha, interactive) { host.media("next") }
+            }
+            Kind.CALL -> {
+                val s = 50.dp
+                val cy = rect.centerY()
+                r.set(rect.left + pad, cy - s / 2f, rect.left + pad + s, cy + s / 2f)
+                avatar(c, r, l, alpha)
+                val tx = r.right + 12.dp
+                val btnArea = if (l.incoming) 2 * 56.dp else 56.dp
+                val maxW = rect.right - pad - btnArea - tx
+                text(c, if (l.incoming) "Incoming call" else if (l.showChrono) l.chrono() else l.text, tx, cy - 5.dp, 13.dp, 500, 0x99FFFFFF.toInt(), alpha, maxW = maxW)
+                text(c, l.title, tx, cy + 17.dp, 19.dp, 600, Color.WHITE, alpha, maxW = maxW)
+                val decline = l.actions.firstOrNull { it.role == Role.DECLINE } ?: l.actions.firstOrNull { it.role != Role.ACCEPT }
+                val accept = l.actions.firstOrNull { it.role == Role.ACCEPT }
+                var bx = rect.right - pad - 25.dp
+                if (l.incoming && accept != null) {
+                    circleButton(c, bx, cy, 25.dp, 0xFF30D158.toInt(), Glyph.HANDSET, alpha, interactive) { host.runAction(accept) }
+                    bx -= 60.dp
+                }
+                if (decline != null) circleButton(c, bx, cy, 25.dp, 0xFFFF453A.toInt(), Glyph.HANDSET_DOWN, alpha, interactive) { host.runAction(decline) }
+            }
+            Kind.TIMER -> if (l.actions.isNotEmpty()) {
+                // iOS: round Pause / ✕ on the left, the countdown big on the right
+                val cy = rect.centerY()
+                val rad = 25.dp
+                var bx = rect.left + pad + rad
+                for (act in l.actions.take(2)) {
+                    val t = act.title.lowercase()
+                    val g = when {
+                        act.role == Role.DECLINE || "cancel" in t || "stop" in t || "delete" in t || "dismiss" in t || "anul" in t || "opre" in t -> Glyph.CLOSE
+                        "resume" in t || "start" in t || "play" in t || "relu" in t || "porn" in t -> Glyph.PLAY
+                        else -> Glyph.PAUSE
+                    }
+                    val bg = if (g == Glyph.CLOSE) 0xFF3A3A3C.toInt() else 0xFF4D3000.toInt()
+                    val fg = if (g == Glyph.CLOSE) Color.WHITE else 0xFFFF9F0A.toInt()
+                    p.color = bg; p.alpha = (255 * alpha).toInt()
+                    c.drawCircle(bx, cy, rad, p)
+                    r.set(bx - rad * 0.5f, cy - rad * 0.5f, bx + rad * 0.5f, cy + rad * 0.5f)
+                    glyph(c, g, r, fg, alpha)
+                    if (interactive) buttons.add(RectF(bx - rad, cy - rad, bx + rad, cy + rad) to { host.runAction(act) })
+                    bx += rad * 2 + 12.dp
+                }
+                text(c, l.title, rect.right - pad, cy - 14.dp, 14.dp, 600, 0xFFFF9F0A.toInt(), alpha, Paint.Align.RIGHT)
+                text(c, l.chrono(), rect.right - pad, cy + 24.dp, 40.dp, 300, 0xFFFF9F0A.toInt(), alpha, Paint.Align.RIGHT)
+            } else drawGeneric(c, rect, l, alpha, interactive)
+            else -> drawGeneric(c, rect, l, alpha, interactive)
+        }
+    }
+
+    private fun drawGeneric(c: Canvas, rect: RectF, l: Live, alpha: Float, interactive: Boolean) {
+        val pad = 18.dp
+        val a = (alpha * 255).toInt()
+        run {
+            run {
+                val s = 46.dp
+                val cy = rect.top + pad + s / 2f
+                r.set(rect.left + pad, cy - s / 2f, rect.left + pad + s, cy + s / 2f)
+                if (l.kind == Kind.PROGRESS || l.kind == Kind.ONGOING) l.art?.let { appIcon(c, it, r, a) } ?: drawLeading(c, r, l, alpha)
+                else drawLeading(c, r, l, alpha)
+                val tx = r.right + 14.dp
+                val big = when (l.kind) {
+                    Kind.TIMER, Kind.RECORDING, Kind.ONGOING, Kind.ALARM -> if (l.showChrono || l.kind == Kind.TIMER) l.chrono() else ""
+                    Kind.PROGRESS -> if (l.progressMax > 0) "${(100f * l.progress / l.progressMax).toInt()}%" else ""
+                    else -> ""
+                }
+                val maxW = rect.right - pad - tx - (if (big.isNotEmpty()) 110.dp else 0f)
+                if (l.kind == Kind.NAV) {
+                    text(c, l.title, tx, cy + 2.dp, 26.dp, 700, Color.WHITE, alpha, maxW = rect.right - pad - tx)
+                    text(c, l.text, tx, cy + 26.dp, 15.dp, 400, 0x99FFFFFF.toInt(), alpha, maxW = rect.right - pad - tx)
+                } else {
+                    text(c, l.title, tx, cy - 2.dp, 17.dp, 600, Color.WHITE, alpha, maxW = maxW)
+                    text(c, l.text, tx, cy + 19.dp, 14.dp, 400, 0x99FFFFFF.toInt(), alpha, maxW = maxW)
+                    if (big.isNotEmpty()) text(c, big, rect.right - pad, cy + 12.dp, 32.dp, 300, l.accent, alpha, Paint.Align.RIGHT)
+                }
+                if (l.kind == Kind.PROGRESS && l.progressMax > 0) {
+                    val py = r.bottom + 14.dp
+                    p.color = 0x40FFFFFF; p.alpha = (0x40 * alpha).toInt()
+                    r.set(rect.left + pad, py, rect.right - pad, py + 5.dp); c.drawRoundRect(r, 3.dp, 3.dp, p)
+                    p.color = l.accent; p.alpha = a
+                    r.set(rect.left + pad, py, rect.left + pad + (rect.width() - 2 * pad) * (l.progress.toFloat() / l.progressMax).coerceIn(0f, 1f), py + 5.dp)
+                    c.drawRoundRect(r, 3.dp, 3.dp, p)
+                }
+                actionRow(c, rect, l.actions, l.accent, alpha, interactive)
+            }
+        }
+    }
+
+    // ---- alerts: Silent / Charging / Focus … and messages
+
+    /** Half the camera hole plus a margin: text never runs under the camera. */
+    private val camGap get() = baseH * 0.42f
+
+    /** The words on the right of an alert. */
+    private fun alertLabel(a: Alert): String = when (a.kind) {
+        AlertKind.SILENT -> "Silent"
+        AlertKind.VIBRATE -> "Vibrate"
+        AlertKind.RING -> "Ring"
+        AlertKind.FOCUS_ON -> "Do Not Disturb"
+        AlertKind.FOCUS_OFF -> "Focus Off"
+        AlertKind.LOW_POWER_ON -> "Power Saving"
+        AlertKind.LOW_POWER_OFF -> "Power Saving Off"
+        AlertKind.AIRPLANE_ON -> "Airplane Mode"
+        AlertKind.AIRPLANE_OFF -> "Airplane Off"
+        AlertKind.CHARGING -> "Charging"
+        AlertKind.LOW_BATTERY -> "${a.level}%"
+        AlertKind.HEADPHONES -> a.title.ifEmpty { "Connected" }
+        AlertKind.DEMO -> a.title
+        else -> ""
+    }
+
+    /** Alerts grow just enough to fit their words on one side of the camera (like iOS). */
+    private fun alertW(a: Alert): Float {
+        if (a.kind == AlertKind.UNLOCK) return baseW
+        tp.textSize = baseH * 0.4f
+        tp.typeface = Ui.font(600)
+        val textW = tp.measureText(alertLabel(a))
+        val half = camGap + baseH * 0.32f + textW + 6.dp
+        return max(compactW * 1.04f, 2 * half).coerceAtMost(screenW - 16.dp)
+    }
+
+    private fun drawAlert(c: Canvas, rect: RectF, a: Alert, alpha: Float) {
+        val inset = baseH * 0.2f
+        val s = baseH - inset * 2
+        r.set(rect.left + inset * 1.4f, rect.top + inset, rect.left + inset * 1.4f + s, rect.top + inset + s)
+        val right = rect.right - inset * 1.6f
+        val cy = rect.centerY()
+        val ts = baseH * 0.4f
+        val room = right - (rect.centerX() + camGap)
+        fun label(col: Int) = text(c, alertLabel(a), right, cy + ts * 0.36f, ts, 600, col, alpha, Paint.Align.RIGHT, maxW = room)
+        when (a.kind) {
+            AlertKind.SILENT -> { glyph(c, Glyph.BELL_SLASH, r, 0xFFFF453A.toInt(), alpha); label(0xFFFF453A.toInt()) }
+            AlertKind.VIBRATE -> { glyph(c, Glyph.VIBRATE, r, Color.WHITE, alpha); label(Color.WHITE) }
+            AlertKind.RING -> { glyph(c, Glyph.BELL, r, Color.WHITE, alpha); label(Color.WHITE) }
+            AlertKind.FOCUS_ON, AlertKind.FOCUS_OFF -> {
+                glyph(c, Glyph.MOON, r, 0xFF5E5CE6.toInt(), alpha)
+                label(if (a.kind == AlertKind.FOCUS_ON) 0xFF8E8CFF.toInt() else 0x99FFFFFF.toInt())
+            }
+            AlertKind.LOW_POWER_ON, AlertKind.LOW_POWER_OFF -> {
+                battery(c, r, a.level, 0xFFFFD60A.toInt(), alpha)
+                label(0xFFFFD60A.toInt())
+            }
+            AlertKind.AIRPLANE_ON, AlertKind.AIRPLANE_OFF -> {
+                glyph(c, Glyph.AIRPLANE, r, 0xFFFF9F0A.toInt(), alpha)
+                label(0xFFFF9F0A.toInt())
+            }
+            AlertKind.CHARGING -> {
+                text(c, "Charging", r.left, cy + ts * 0.36f, ts, 600, Color.WHITE, alpha)
+                val bw = baseH * 0.95f
+                r.set(right - bw, cy - baseH * 0.22f, right - 4.dp, cy + baseH * 0.22f)
+                battery(c, r, a.level, 0xFF30D158.toInt(), alpha, horizontal = true)
+                text(c, "${a.level}%", r.left - 6.dp, cy + ts * 0.36f, ts, 600, 0xFF30D158.toInt(), alpha, Paint.Align.RIGHT)
+            }
+            AlertKind.LOW_BATTERY -> { battery(c, r, a.level, 0xFFFF453A.toInt(), alpha); label(0xFFFF453A.toInt()) }
+            AlertKind.HEADPHONES -> { glyph(c, Glyph.HEADPHONES, r, Color.WHITE, alpha); label(Color.WHITE) }
+            AlertKind.UNLOCK -> {
+                // padlock opening, like Face ID
+                val t = (content * 1.6f).coerceIn(0f, 1f)
+                glyph(c, if (t > 0.55f) Glyph.LOCK_OPEN else Glyph.LOCK, r, Color.WHITE, alpha)
+            }
+            AlertKind.DEMO -> { glyph(c, Glyph.MANGO, r, 0xFFFFB63A.toInt(), alpha); label(Color.WHITE) }
+            AlertKind.MESSAGE -> {}
+        }
+    }
+
+    private fun drawMessage(c: Canvas, rect: RectF, a: Alert, alpha: Float, interactive: Boolean) {
+        val pad = 16.dp
+        val s = 44.dp
+        val top0 = rect.top + pad
+        r.set(rect.left + pad, top0, rect.left + pad + s, top0 + s)
+        a.icon?.let { appIcon(c, it, r, (alpha * 255).toInt()) } ?: glyph(c, Glyph.BUBBLE, r, 0xFF30D158.toInt(), alpha)
+        val tx = r.right + 12.dp
+        val maxW = rect.right - pad - tx - 36.dp
+        text(c, a.title, tx, top0 + 17.dp, 16.dp, 600, Color.WHITE, alpha, maxW = maxW)
+        text(c, "now", rect.right - pad, top0 + 15.dp, 12.dp, 500, 0x80FFFFFF.toInt(), alpha, Paint.Align.RIGHT)
+        // two lines of the message
+        tp.textSize = 14.5f.dp; tp.typeface = Ui.font(400)
+        val lineW = rect.right - pad - tx
+        val first = TextUtils.ellipsize(a.text, tp, lineW * 2.0f, TextUtils.TruncateAt.END).toString()
+        val cut = tp.breakText(first, true, lineW, null)
+        text(c, first.take(cut), tx, top0 + 38.dp, 14.5f.dp, 400, 0xCCFFFFFF.toInt(), alpha)
+        if (cut < first.length) text(c, first.substring(cut).trimStart(), tx, top0 + 57.dp, 14.5f.dp, 400, 0xCCFFFFFF.toInt(), alpha, maxW = lineW)
+        actionRow(c, rect, a.actions, 0xFF0A84FF.toInt(), alpha, interactive)
+    }
+
+    private fun actionRow(c: Canvas, rect: RectF, acts: List<Act>, accent: Int, alpha: Float, interactive: Boolean) {
+        if (acts.isEmpty()) return
+        val pad = 16.dp
+        val gap = 10.dp
+        val n = min(acts.size, 3)
+        val bw = (rect.width() - 2 * pad - gap * (n - 1)) / n
+        val bh = 38.dp
+        val y = rect.bottom - pad - bh
+        for (i in 0 until n) {
+            val act = acts[i]
+            val x = rect.left + pad + i * (bw + gap)
+            val col = when (act.role) { Role.ACCEPT -> 0xFF30D158.toInt(); Role.DECLINE -> 0xFFFF453A.toInt(); else -> 0x33FFFFFF }
+            p.color = col
+            p.alpha = ((if (act.role == Role.NEUTRAL) 0x33 else 0xFF) * alpha).toInt()
+            val br = RectF(x, y, x + bw, y + bh)
+            c.drawRoundRect(br, bh / 2f, bh / 2f, p)
+            text(c, act.title, br.centerX(), br.centerY() + 5.dp, 14.dp, 600, Color.WHITE, alpha, Paint.Align.CENTER, maxW = bw - 12.dp)
+            if (interactive) buttons.add(br to { host.runAction(act) })
+        }
+    }
+
+    // ------------------------------------------------------------------ drawing helpers
+
+    private fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, weight: Int, color: Int, alpha: Float, align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f) {
+        if (s.isEmpty()) return
+        tp.textSize = size
+        tp.typeface = Ui.font(weight)
+        tp.color = color
+        tp.alpha = (Color.alpha(color) * alpha).toInt()
+        tp.textAlign = align
+        tp.fontFeatureSettings = "tnum"
+        val t: CharSequence = if (maxW > 0f) TextUtils.ellipsize(s, tp, maxW, TextUtils.TruncateAt.END) else s
+        c.drawText(t, 0, t.length, x, y, tp)
+    }
+
+    private fun glyph(c: Canvas, g: Glyph, box: RectF, color: Int, alpha: Float) {
+        val col = Color.argb((Color.alpha(color) * alpha).toInt(), Color.red(color), Color.green(color), Color.blue(color))
+        Glyphs.draw(c, g, box.centerX(), box.centerY(), box.width() * 0.92f, col, 2.2f)
+    }
+
+    private val shaderM = Matrix()
+    private fun rounded(c: Canvas, b: Bitmap, box: RectF, radius: Float, a: Int) {
+        val sh = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        val s = max(box.width() / b.width, box.height() / b.height)
+        shaderM.setScale(s, s)
+        shaderM.postTranslate(box.left + (box.width() - b.width * s) / 2f, box.top + (box.height() - b.height * s) / 2f)
+        sh.setLocalMatrix(shaderM)
+        bp.shader = sh
+        bp.alpha = a
+        c.drawRoundRect(box, radius, radius, bp)
+        bp.shader = null
+    }
+
+    private fun appIcon(c: Canvas, b: Bitmap, box: RectF, a: Int) {
+        Squircle.into(sq, box.left, box.top, box.width())
+        val sh = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        shaderM.setScale(box.width() / b.width, box.height() / b.height)
+        shaderM.postTranslate(box.left, box.top)
+        sh.setLocalMatrix(shaderM)
+        bp.shader = sh
+        bp.alpha = a
+        c.drawPath(sq, bp)
+        bp.shader = null
+    }
+
+    private fun avatar(c: Canvas, box: RectF, l: Live, alpha: Float) {
+        val art = l.art
+        if (art != null) {
+            rounded(c, art, box, box.width() / 2f, (alpha * 255).toInt())
+        } else {
+            p.color = 0xFF636366.toInt(); p.alpha = (255 * alpha).toInt()
+            c.drawCircle(box.centerX(), box.centerY(), box.width() / 2f, p)
+            text(c, l.title.take(1).uppercase(), box.centerX(), box.centerY() + 8.dp, 22.dp, 600, Color.WHITE, alpha, Paint.Align.CENTER)
+        }
+    }
+
+    private fun button(c: Canvas, g: Glyph, x: Float, y: Float, size: Float, color: Int, alpha: Float, interactive: Boolean, run: () -> Unit) {
+        r.set(x - size / 2f, y - size / 2f, x + size / 2f, y + size / 2f)
+        glyph(c, g, r, color, alpha)
+        if (interactive) buttons.add(RectF(x - size, y - size, x + size, y + size) to run)
+    }
+
+    private fun circleButton(c: Canvas, x: Float, y: Float, radius: Float, color: Int, g: Glyph, alpha: Float, interactive: Boolean, run: () -> Unit) {
+        p.color = color; p.alpha = (255 * alpha).toInt()
+        c.drawCircle(x, y, radius, p)
+        r.set(x - radius * 0.55f, y - radius * 0.55f, x + radius * 0.55f, y + radius * 0.55f)
+        glyph(c, g, r, Color.WHITE, alpha)
+        if (interactive) buttons.add(RectF(x - radius, y - radius, x + radius, y + radius) to run)
+    }
+
+    private fun battery(c: Canvas, box: RectF, level: Int, color: Int, alpha: Float, horizontal: Boolean = false) {
+        val b = if (horizontal) RectF(box) else RectF(box.left, box.top + box.height() * 0.28f, box.right - box.width() * 0.08f, box.bottom - box.height() * 0.28f)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f.dp
+        p.color = 0x80FFFFFF.toInt(); p.alpha = (0x80 * alpha).toInt()
+        c.drawRoundRect(b, b.height() * 0.3f, b.height() * 0.3f, p)
+        p.style = Paint.Style.FILL
+        val inner = RectF(b.left + 2.5f.dp, b.top + 2.5f.dp, b.left + 2.5f.dp + (b.width() - 5.dp) * (level.coerceIn(0, 100) / 100f), b.bottom - 2.5f.dp)
+        p.color = color; p.alpha = (255 * alpha).toInt()
+        c.drawRoundRect(inner, inner.height() * 0.25f, inner.height() * 0.25f, p)
+        val nub = RectF(b.right + 1.dp, b.centerY() - b.height() * 0.18f, b.right + 3.dp, b.centerY() + b.height() * 0.18f)
+        p.color = 0x80FFFFFF.toInt(); p.alpha = (0x80 * alpha).toInt()
+        c.drawRoundRect(nub, 1.dp, 1.dp, p)
+    }
+
+    private fun drawRing(c: Canvas, x: Float, y: Float, radius: Float, l: Live, alpha: Float) {
+        p.style = Paint.Style.STROKE; p.strokeWidth = 3.dp; p.strokeCap = Paint.Cap.ROUND
+        p.color = 0x40FFFFFF; p.alpha = (0x40 * alpha).toInt()
+        c.drawCircle(x, y, radius, p)
+        p.color = l.accent; p.alpha = (255 * alpha).toInt()
+        r.set(x - radius, y - radius, x + radius, y + radius)
+        val sweep = if (l.progressMax > 0) 360f * l.progress / l.progressMax else ((System.currentTimeMillis() / 4) % 360).toFloat()
+        val start = if (l.progressMax > 0) -90f else sweep
+        c.drawArc(r, start, if (l.progressMax > 0) sweep else 90f, false, p)
+        p.style = Paint.Style.FILL
+    }
+
+    /** The music waveform: bars that dance while playing, in the artwork's colour. */
+    private fun drawWave(c: Canvas, left: Float, cy: Float, width: Float, height: Float, color: Int, alpha: Float, playing: Boolean) {
+        val n = 6
+        val gap = width / (n * 2 - 1)
+        val t = System.currentTimeMillis() / 1000.0
+        p.color = color
+        p.alpha = (255 * alpha).toInt()
+        for (i in 0 until n) {
+            val amp = if (playing) (0.25f + 0.75f * abs(sin(t * (5.1 + i * 1.7) + i * 1.3) * sin(t * (2.3 + i * 0.9)))).toFloat() else 0.18f
+            val bh = max(gap, height * amp)
+            val x = left + i * gap * 2
+            r.set(x, cy - bh / 2f, x + gap, cy + bh / 2f)
+            c.drawRoundRect(r, gap / 2f, gap / 2f, p)
+        }
+    }
+
+    private fun fmt(ms: Long): String {
+        val t = (ms / 1000).coerceAtLeast(0)
+        return "%d:%02d".format(t / 60, t % 60)
+    }
+
+    // ------------------------------------------------------------------ ticking (only while needed)
+
+    private val fastTick = Runnable { invalidate() }
+    private val secondTick = Runnable { invalidate() }
+
+    private fun scheduleTicks() {
+        removeCallbacks(fastTick)
+        removeCallbacks(secondTick)
+        if (visibility != VISIBLE || mode == Mode.HIDDEN) return
+        val ls = listOfNotNull(primary, secondary)
+        val anim = ls.any { (it.kind == Kind.MEDIA && it.playing) || it.kind == Kind.RECORDING || (it.kind == Kind.PROGRESS && it.progressMax <= 0) }
+        val clock = ls.any { it.showChrono || it.kind == Kind.TIMER } || (mode == Mode.EXPANDED && primary?.kind == Kind.MEDIA)
+        if (anim && mode != Mode.IDLE) postDelayed(fastTick, 40) else if (clock) postDelayed(secondTick, 1000 - System.currentTimeMillis() % 1000 + 5)
+    }
+
+    // ------------------------------------------------------------------ touch (from the touch window)
+
+    private var downX = 0f
+    private var downY = 0f
+    private var moved = false
+    private var longDone = false
+    private val long = Runnable {
+        longDone = true
+        when (mode) {
+            Mode.COMPACT -> primary?.let { Ui.thud(this); expand(it.id) }
+            Mode.MESSAGE -> { IslandHub.holdAlert(); Ui.thud(this) }
+            else -> {}
+        }
+    }
+
+    /** [x]/[y] in screen pixels. */
+    fun touch(ev: MotionEvent, x: Float, y: Float): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_OUTSIDE -> {
+                if (isExpanded) collapse()
+                return false
+            }
+            MotionEvent.ACTION_DOWN -> {
+                downX = x; downY = y; moved = false; longDone = false
+                pressS.animateTo(1f)
+                if (editing) host.editStart() else postDelayed(long, 420)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = x - downX
+                val dy = y - downY
+                if (!moved && hypot(dx, dy) > 8.dp) { moved = true; removeCallbacks(long); pressS.animateTo(0f) }
+                if (editing && moved) host.editMoved(dx, dy)
+            }
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(long)
+                pressS.animateTo(0f)
+                val dx = x - downX
+                if (editing) {
+                    if (moved) host.editMoved(dx, y - downY) else host.editDone()
+                    return true
+                }
+                if (longDone) { if (mode == Mode.MESSAGE) IslandHub.releaseAlert(5000); return true }
+                if (moved) {
+                    // swipe sideways: tuck the activity away (iOS "minimise")
+                    if (abs(dx) > 30.dp && mode == Mode.COMPACT) primary?.let { IslandHub.snooze(it.id) }
+                    if (abs(dx) > 30.dp && (mode == Mode.ALERT || mode == Mode.MESSAGE)) IslandHub.dismissAlert()
+                    if (y - downY < -24.dp && isExpanded) collapse()
+                    // pull down on a compact activity: open it up (like a long press)
+                    if (y - downY > 24.dp && abs(dx) < 30.dp && mode == Mode.COMPACT) primary?.let { Ui.thud(this); expand(it.id) }
+                    return true
+                }
+                tap(x, y)
+            }
+            MotionEvent.ACTION_CANCEL -> { removeCallbacks(long); pressS.animateTo(0f) }
+        }
+        return true
+    }
+
+    private fun tap(x: Float, y: Float) {
+        // bubble (second activity)
+        secondary?.let { s ->
+            val b = bubbleRect()
+            if (b != null && b.contains(x, y)) { host.open(s, null); return }
+        }
+        for ((rect, run) in buttons) if (rect.contains(x, y)) { Ui.tick(this); run(); return }
+        when (mode) {
+            Mode.COMPACT, Mode.EXPANDED -> { host.open(primary, null); collapse() }
+            Mode.MESSAGE -> { host.open(null, alert); IslandHub.dismissAlert() }
+            Mode.ALERT -> IslandHub.dismissAlert()
+            Mode.IDLE -> { pressS.animateTo(1f); postDelayed({ pressS.animateTo(0f) }, 120) }
+            else -> {}
+        }
+    }
+}

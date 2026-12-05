@@ -249,7 +249,7 @@ class HomeActivity : Activity() {
                 val a = android.animation.ValueAnimator.ofFloat(1f, 0f)
                 a.duration = Ui.ms(260)
                 a.interpolator = Ui.easeOut
-                a.addUpdateListener { v -> val r = 12.dp * (v.animatedValue as Float); dev.mango.os.core.MotionBlur.apply(content, r, r) }
+                a.addUpdateListener { v -> val r = 12.dp * dev.mango.os.core.MotionBlur.scale * (v.animatedValue as Float); dev.mango.os.core.MotionBlur.apply(content, r, r) }
                 a.addListener(object : android.animation.AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: android.animation.Animator) = content.setRenderEffect(null)
                 })
@@ -273,7 +273,11 @@ class HomeActivity : Activity() {
             handleIntent(intent)
             return
         }
-        if (resumed && !wasStopped) homePressedOnHome() else returning = true
+        when {
+            resumed && !wasStopped -> homePressedOnHome()
+            wasStopped -> returning = true
+            else -> closeOverlays(animate = true) // only a sheet was on top (e.g. Settings)
+        }
     }
 
     private fun handleIntent(i: Intent?) {

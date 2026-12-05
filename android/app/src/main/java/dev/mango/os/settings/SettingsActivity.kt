@@ -40,6 +40,7 @@ import dev.mango.os.core.dp
 import dev.mango.os.core.dpi
 import dev.mango.os.data.AppRepository
 import dev.mango.os.data.NotificationHub
+import dev.mango.os.island.IslandService
 import dev.mango.os.data.WeatherRepo
 import dev.mango.os.gfx.Backdrop
 import dev.mango.os.gfx.Glyph
@@ -313,6 +314,7 @@ class SettingsActivity : Activity() {
         "lock" -> lock()
         "notifications" -> notifications()
         "motion" -> motion()
+        "island" -> island()
         "hidden" -> hidden()
         "about" -> about()
         else -> main()
@@ -357,6 +359,7 @@ class SettingsActivity : Activity() {
             nav("Home Screen", Glyph.PHONE, indigo, "${Prefs.columns}×${Prefs.rows}") { push("home") }
             nav("Widgets", Glyph.WIDGETS, blue) { push("widgets") }
             nav("Lock Screen", Glyph.LOCK, purple, if (Prefs.lockEnabled) "On" else "Off") { push("lock") }
+            nav("Dynamic Island", Glyph.ISLAND, 0xFF1C1C1E.toInt(), if (!IslandService.running) "Off" else if (Prefs.islandEnabled) "On" else "Off") { push("island") }
             nav("Notifications", Glyph.BELL, red, if (NotificationHub.hasAccess(this@SettingsActivity)) null else "Needs access") { push("notifications") }
         }
         p.group {
@@ -379,6 +382,7 @@ class SettingsActivity : Activity() {
         Triple("Weather Location", "city location units celsius fahrenheit", "widgets"),
         Triple("Lock Screen", "lock clock notifications fingerprint unlock flashlight camera previews", "lock"),
         Triple("Notifications", "badges dots numbers access", "notifications"),
+        Triple("Dynamic Island", "island pill camera live activities calls music timer silent focus charging notch move resize size", "island"),
         Triple("Motion & Battery", "animation speed reduce motion transparency power saving smooth 120 motion blur", "motion"),
         Triple("Hidden Apps", "hide hidden show", "hidden"),
         Triple("About Mango OS", "version restart", "about")
@@ -683,10 +687,15 @@ class SettingsActivity : Activity() {
     private fun motion(): Page {
         val p = Page(this, "Motion & Battery")
         p.group(footer = "Mango draws nothing while you're not touching it: no live wallpaper, no timers. Widgets refresh once a minute while visible, weather every 30 minutes.") {
-            toggle("Motion Blur", Prefs.motionBlur, Glyph.SWAP, indigo, "A little blur on fast movement, like a camera: swiping pages and coming back home") { Prefs.motionBlur = it }
             toggle("Reduce Motion", Prefs.reduceMotion, Glyph.SPARKLES, blue, "Fades instead of zooms, no icon jiggle, no bounce") { Prefs.reduceMotion = it; Theme.update(this@SettingsActivity) }
             toggle("Reduce Transparency", Prefs.reduceTransparency, Glyph.APPEARANCE, gray, "Solid panels instead of glass") { Prefs.reduceTransparency = it; Theme.update(this@SettingsActivity); root.invalidate() }
             toggle("Follow Power Saving", Prefs.autoLowPower, Glyph.BATTERY, green, "When One UI's Power saving is on, Mango switches to reduced motion and transparency") { Prefs.autoLowPower = it }
+        }
+        p.group("Motion Blur", footer = "Camera-like blur on fast movement: swiping between pages and coming back home. Only drawn while things move.") {
+            slider("Strength", 0f, 1f, if (Prefs.motionBlur) Prefs.blurStrength else 0f, 0.05f, { if (it < 0.02f) "Off" else "${(it * 100).roundToInt()}%" }) {
+                Prefs.blurStrength = it
+                Prefs.motionBlur = it >= 0.02f
+            }
         }
         val speeds = listOf(0.8f, 1f, 1.3f)
         p.group("Animation Speed") {
@@ -697,6 +706,77 @@ class SettingsActivity : Activity() {
             nav("Use Midnight Wallpaper", Glyph.MOON, indigo) { Prefs.wallpaper = "midnight"; Prefs.appearance = "dark"; Theme.update(this@SettingsActivity); recreate() }
         }
         return p
+    }
+
+    private fun island(): Page {
+        val p = Page(this, "Dynamic Island")
+        val on = IslandService.running
+        if (!on) {
+            p.group(footer = "Android only lets an accessibility service draw around the camera, above the status bar. Mango's reads nothing on your screen: it only learns which app is open, so that app's own activity isn't shown twice.\n\nIf the switch is greyed out: App info › ⋮ (top-right) › “Allow restricted settings”, then try again.") {
+                nav("Turn On Dynamic Island", Glyph.ISLAND, 0xFF1C1C1E.toInt(), "Off", "Accessibility › Installed apps › Mango Dynamic Island") { openIslandSettings() }
+                nav("App Info", Glyph.INFO, gray) {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                }
+            }
+        } else {
+            p.group(footer = "Tap the island to open the app. Touch and hold, or pull it down, to expand it. Swipe it sideways to tuck an activity away. With two going at once, the second one becomes a bubble next to it.") {
+                toggle("Dynamic Island", Prefs.islandEnabled, Glyph.ISLAND, 0xFF1C1C1E.toInt()) { Prefs.islandEnabled = it; refresh() }
+                if (Prefs.islandEnabled) {
+                    button("Try It") { IslandService.instance?.demo() }
+                    button("Move on Screen…") {
+                        IslandService.instance?.startEdit()
+                        MangoDialog.show(this@SettingsActivity, "Move the Island", "Drag the island where you want it, then tap it to finish.", listOf(MangoDialog.Action("OK", MangoDialog.Style.BOLD)))
+                    }
+                }
+            }
+        }
+        if (!NotificationHub.hasAccess(this)) {
+            p.group(footer = "Calls, music, timers and messages come from notifications.") {
+                nav("Notification Access", Glyph.BELL, red, "Allow") { NotificationHub.requestAccess(this@SettingsActivity) }
+            }
+        }
+        if (on && Prefs.islandEnabled) {
+            val peek = { IslandService.instance?.peek() }
+            p.group("Size", footer = "Fits around the A56's front camera by default.") {
+                slider("Width", 80f, 200f, if (Prefs.islandW > 0f) Prefs.islandW else 122f, 1f, { "${it.roundToInt()}" }, { Prefs.islandW = it; peek() }) { Prefs.islandW = it }
+                slider("Height", 24f, 56f, if (Prefs.islandH > 0f) Prefs.islandH else 35f, 1f, { "${it.roundToInt()}" }, { Prefs.islandH = it; peek() }) { Prefs.islandH = it }
+            }
+            p.group("Position") {
+                slider("Left – Right", -150f, 150f, Prefs.islandDx, 1f, { if (kotlin.math.abs(it) < 0.5f) "Centre" else "${it.roundToInt()}" }, { Prefs.islandDx = it; peek() }) { Prefs.islandDx = it }
+                slider("Up – Down", -20f, 120f, Prefs.islandDy, 1f, { if (kotlin.math.abs(it) < 0.5f) "Camera" else "${it.roundToInt()}" }, { Prefs.islandDy = it; peek() }) { Prefs.islandDy = it }
+                button("Reset Size & Position") {
+                    Prefs.islandW = 0f; Prefs.islandH = 0f; Prefs.islandDx = 0f; Prefs.islandDy = 0f
+                    peek(); refresh()
+                }
+            }
+            p.group("Behaviour") {
+                toggle("Show When Idle", Prefs.islandIdle, subtitle = "Keep the black pill around the camera when nothing is going on") { Prefs.islandIdle = it }
+                toggle("Hide in Landscape", Prefs.islandHideFullscreen, subtitle = "Full-screen videos and games. Incoming calls still show") { Prefs.islandHideFullscreen = it }
+            }
+            p.group("Show in the Island", footer = "Silent, Vibrate, Ring, Do Not Disturb, Modes and Routines and Airplane mode appear as quick alerts, like flipping the iPhone's switch.") {
+                toggle("Calls", Prefs.islandCalls, Glyph.HANDSET, green, "Incoming calls with Answer / Decline, call timer") { Prefs.islandCalls = it }
+                toggle("Music & Videos", Prefs.islandMusic, Glyph.NOTE, pink, "Artwork, live waveform, controls and progress") { Prefs.islandMusic = it }
+                toggle("Messages", Prefs.islandMessages, Glyph.BUBBLE, green, "New notifications drop out of the island") { Prefs.islandMessages = it }
+                toggle("Timers & Alarms", Prefs.islandTimers, Glyph.TIMER, orange, "Countdowns, stopwatch, ringing alarms") { Prefs.islandTimers = it }
+                toggle("Navigation", Prefs.islandNav, Glyph.ARROW_UP, blue, "Next turn from Maps and Waze") { Prefs.islandNav = it }
+                toggle("Downloads & Uploads", Prefs.islandProgress, Glyph.DOWNLOAD, blue, "Progress ring for downloads, Quick Share, installs") { Prefs.islandProgress = it }
+                toggle("Screen & Voice Recording", Prefs.islandRecording, Glyph.RECORD, red) { Prefs.islandRecording = it }
+                toggle("Modes", Prefs.islandModes, Glyph.MOON, indigo, "Silent · Vibrate · Do Not Disturb · Airplane") { Prefs.islandModes = it }
+                toggle("Charging & Battery", Prefs.islandBattery, Glyph.BATTERY, green, "Charging, low battery, Power saving") { Prefs.islandBattery = it }
+                toggle("Headphones", Prefs.islandHeadphones, Glyph.HEADPHONES, gray, "Bluetooth and wired headphones connecting") { Prefs.islandHeadphones = it }
+                toggle("Flashlight", Prefs.islandFlashlight, Glyph.FLASHLIGHT, orange, "Tap the island to turn it off") { Prefs.islandFlashlight = it }
+                toggle("Unlock", Prefs.islandUnlock, Glyph.LOCK_OPEN, gray, "Padlock opens when you unlock the phone") { Prefs.islandUnlock = it }
+            }
+        }
+        return p
+    }
+
+    private fun openIslandSettings() {
+        val cn = android.content.ComponentName(this, IslandService::class.java).flattenToString()
+        val detail = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, cn)
+        try { startActivity(detail) } catch (e: Exception) {
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e2: Exception) {}
+        }
     }
 
     private fun hidden(): Page {

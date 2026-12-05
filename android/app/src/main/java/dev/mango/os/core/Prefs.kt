@@ -53,6 +53,8 @@ object Prefs {
     var autoLowPower by bool("autoLowPower", true)
     var animSpeed by float("animSpeed", 1f)
     var motionBlur by bool("motionBlur", true)
+    /** 0 = off … 1 = strongest. */
+    var blurStrength by float("blurStrength", 0.6f)
 
     // Lock screen
     var lockEnabled by bool("lockEnabled", false)
@@ -65,6 +67,27 @@ object Prefs {
     var wallpaperSync by bool("wallpaperSync", true)
     var wallpaperSyncedId by int("wallpaperSyncedId", -1)
     var wallpaperSyncedFor by str("wallpaperSyncedFor", "")
+
+    // Dynamic Island
+    var islandEnabled by bool("islandEnabled", true)
+    var islandW by float("islandW", 0f)        // dp, 0 = automatic (iPhone proportions)
+    var islandH by float("islandH", 0f)        // dp, 0 = automatic
+    var islandDx by float("islandDx", 0f)      // dp from the centre
+    var islandDy by float("islandDy", 0f)      // dp from the automatic top
+    var islandIdle by bool("islandIdle", true)
+    var islandHideFullscreen by bool("islandHideFullscreen", true)
+    var islandCalls by bool("islandCalls", true)
+    var islandMusic by bool("islandMusic", true)
+    var islandMessages by bool("islandMessages", true)
+    var islandTimers by bool("islandTimers", true)
+    var islandNav by bool("islandNav", true)
+    var islandProgress by bool("islandProgress", true)
+    var islandBattery by bool("islandBattery", true)
+    var islandModes by bool("islandModes", true)
+    var islandHeadphones by bool("islandHeadphones", true)
+    var islandFlashlight by bool("islandFlashlight", true)
+    var islandRecording by bool("islandRecording", true)
+    var islandUnlock by bool("islandUnlock", true)
 
     // Weather
     var weatherUseLocation by bool("weatherUseLocation", true)

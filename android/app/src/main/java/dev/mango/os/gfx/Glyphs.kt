@@ -16,7 +16,8 @@ enum class Glyph {
     FLASHLIGHT, CAMERA, BELL, SUN, MOON, CLOUD, CLOUD_SUN, RAIN, SNOW, BOLT, FOG,
     APPEARANCE, FLOWER, GRID, PHONE, WIDGETS, SPARKLES, BATTERY, EYE_SLASH, INFO, SWAP,
     PENCIL, TRASH, PLAY, PAUSE, NEXT, PREV, TEXT_SIZE, FOLDER, LOCATION, ALARM, CALENDAR,
-    PHOTO, HOME, SHORTCUT, LEAF, MANGO
+    PHOTO, HOME, SHORTCUT, LEAF, MANGO,
+    HANDSET, HANDSET_DOWN, NOTE, TIMER, ARROW_UP, BELL_SLASH, VIBRATE, AIRPLANE, HEADPHONES, BUBBLE, DOWNLOAD, RECORD, ISLAND
 }
 
 object Glyphs {
@@ -221,6 +222,65 @@ object Glyphs {
                 c.drawPath(m, p)
                 c.restore()
             }
+            Glyph.HANDSET, Glyph.HANDSET_DOWN -> {
+                fill()
+                if (g == Glyph.HANDSET_DOWN) c.rotate(135f, 12f, 12f)
+                path.reset()
+                path.moveTo(6.6f, 3.2f); path.cubicTo(7.4f, 2.6f, 8.6f, 2.8f, 9.1f, 3.7f); path.lineTo(10.6f, 6.6f)
+                path.cubicTo(11.0f, 7.4f, 10.8f, 8.3f, 10.1f, 8.8f); path.lineTo(8.9f, 9.7f)
+                path.cubicTo(9.9f, 11.9f, 12.1f, 14.1f, 14.3f, 15.1f); path.lineTo(15.2f, 13.9f)
+                path.cubicTo(15.7f, 13.2f, 16.6f, 13.0f, 17.4f, 13.4f); path.lineTo(20.3f, 14.9f)
+                path.cubicTo(21.2f, 15.4f, 21.4f, 16.6f, 20.8f, 17.4f); path.lineTo(19.4f, 19.3f)
+                path.cubicTo(18.6f, 20.4f, 17.2f, 20.9f, 15.9f, 20.5f)
+                path.cubicTo(10.1f, 18.7f, 5.3f, 13.9f, 3.5f, 8.1f)
+                path.cubicTo(3.1f, 6.8f, 3.6f, 5.4f, 4.7f, 4.6f); path.close()
+                c.drawPath(path, p)
+            }
+            Glyph.NOTE -> {
+                fill(); c.drawCircle(7.5f, 18f, 3f, p); c.drawCircle(17f, 16f, 3f, p)
+                stroke(); c.drawLine(10.3f, 18f, 10.3f, 5.5f, p); c.drawLine(19.8f, 16f, 19.8f, 3.5f, p)
+                p.strokeWidth = weight * 1.6f; c.drawLine(10.3f, 5.5f, 19.8f, 3.5f, p); p.strokeWidth = weight
+            }
+            Glyph.TIMER -> {
+                c.drawCircle(12f, 13.5f, 7.5f, p); c.drawLine(12f, 13.5f, 12f, 9f, p)
+                c.drawLine(9.5f, 3f, 14.5f, 3f, p); c.drawLine(12f, 3f, 12f, 6f, p); c.drawLine(18.5f, 6.5f, 19.8f, 5.2f, p)
+            }
+            Glyph.ARROW_UP -> {
+                fill(); path.reset(); path.moveTo(12f, 3f); path.lineTo(19f, 11f); path.lineTo(14.5f, 11f); path.lineTo(14.5f, 21f)
+                path.lineTo(9.5f, 21f); path.lineTo(9.5f, 11f); path.lineTo(5f, 11f); path.close(); c.drawPath(path, p)
+            }
+            Glyph.BELL_SLASH -> {
+                path.reset()
+                path.moveTo(5f, 17f); path.lineTo(19f, 17f); path.lineTo(17.5f, 14.5f); path.lineTo(17.5f, 10.5f)
+                path.cubicTo(17.5f, 4f, 6.5f, 4f, 6.5f, 10.5f); path.lineTo(6.5f, 14.5f); path.close()
+                c.drawPath(path, p); c.drawLine(10.5f, 20f, 13.5f, 20f, p)
+                p.strokeWidth = weight * 1.2f; c.drawLine(3.5f, 3.5f, 20.5f, 20.5f, p); p.strokeWidth = weight
+            }
+            Glyph.VIBRATE -> {
+                r.set(8f, 4f, 16f, 20f); c.drawRoundRect(r, 2f, 2f, p)
+                poly(c, 4.5f, 8f, 3f, 10f, 4.5f, 12f, 3f, 14f, 4.5f, 16f); poly(c, 19.5f, 8f, 21f, 10f, 19.5f, 12f, 21f, 14f, 19.5f, 16f)
+            }
+            Glyph.AIRPLANE -> {
+                fill(); path.reset()
+                path.moveTo(12f, 2.5f); path.cubicTo(12.9f, 2.5f, 13.3f, 3.4f, 13.3f, 4.5f); path.lineTo(13.3f, 9.5f); path.lineTo(21f, 14f)
+                path.lineTo(21f, 16f); path.lineTo(13.3f, 13.6f); path.lineTo(13.3f, 18f); path.lineTo(15.5f, 19.8f); path.lineTo(15.5f, 21.3f)
+                path.lineTo(12f, 20.3f); path.lineTo(8.5f, 21.3f); path.lineTo(8.5f, 19.8f); path.lineTo(10.7f, 18f); path.lineTo(10.7f, 13.6f)
+                path.lineTo(3f, 16f); path.lineTo(3f, 14f); path.lineTo(10.7f, 9.5f); path.lineTo(10.7f, 4.5f)
+                path.cubicTo(10.7f, 3.4f, 11.1f, 2.5f, 12f, 2.5f); path.close(); c.drawPath(path, p)
+            }
+            Glyph.HEADPHONES -> {
+                path.reset(); path.moveTo(4f, 15f); path.lineTo(4f, 12f); path.cubicTo(4f, 2f, 20f, 2f, 20f, 12f); path.lineTo(20f, 15f); c.drawPath(path, p)
+                fill(); r.set(3f, 13f, 8f, 21f); c.drawRoundRect(r, 2f, 2f, p); r.set(16f, 13f, 21f, 21f); c.drawRoundRect(r, 2f, 2f, p)
+            }
+            Glyph.BUBBLE -> {
+                fill(); path.reset(); r.set(2.5f, 3.5f, 21.5f, 17f); path.addRoundRect(r, 7f, 7f, Path.Direction.CW)
+                path.moveTo(6f, 15f); path.lineTo(4f, 21f); path.lineTo(11f, 16.5f); path.close(); c.drawPath(path, p)
+            }
+            Glyph.DOWNLOAD -> {
+                c.drawLine(12f, 3.5f, 12f, 15f, p); poly(c, 7f, 10.5f, 12f, 15.5f, 17f, 10.5f); c.drawLine(5f, 20f, 19f, 20f, p)
+            }
+            Glyph.RECORD -> { fill(); c.drawCircle(12f, 12f, 6.5f, p) }
+            Glyph.ISLAND -> { fill(); r.set(3f, 8.5f, 21f, 15.5f); c.drawRoundRect(r, 3.5f, 3.5f, p) }
             Glyph.LEAF -> {
                 path.reset(); path.moveTo(5f, 19f); path.cubicTo(4f, 9f, 11f, 4f, 20f, 4f); path.cubicTo(20f, 13f, 15f, 20f, 5f, 19f); path.close()
                 c.drawPath(path, p); c.drawLine(5f, 19f, 14f, 10f, p)

@@ -489,7 +489,9 @@ class LockActivity : Activity() {
             wall.layout(0, 0, w, h)
             content.layout(0, 0, w, h)
             val top = insets.top
-            glyphView.layout(0, top + 6.dpi, w, top + 34.dpi)
+            // just under the Dynamic Island, like iOS
+            val gTop = maxOf(top + 6.dpi, dev.mango.os.island.IslandService.restingBottom + 6.dpi)
+            glyphView.layout(0, gTop, w, gTop + 28.dpi)
             fun place(v: View, rc: Rect) = v.layout(rc.left, rc.top, rc.right, rc.bottom)
             place(clock, rClock)
             widgets.visibility = if (Prefs.lockWidgets) View.VISIBLE else View.GONE
