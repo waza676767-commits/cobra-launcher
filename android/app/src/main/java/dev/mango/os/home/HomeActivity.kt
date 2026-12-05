@@ -1104,24 +1104,31 @@ class HomeActivity : Activity() {
         private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
         private val btn = RectF()
         private val close = RectF()
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
 
         override fun onDraw(c: Canvas) {
             val m = 12.dp
             val l = m; val r = width - m; val t = 0f; val b = height.toFloat()
             glass.drawRoundRect(c, this, l, t, r, b, 24.dp)
             Glyphs.draw(c, Glyph.MANGO, l + 30.dp, b / 2f, 26.dp, Theme.text, 2.2f)
+            btn.set(r - 104.dp, b / 2f - 17.dp, r - 40.dp, b / 2f + 17.dp)
+            // both lines stop before the Set button
+            val tx = l + 54.dp
+            val room = btn.left - 10.dp - tx
+            fun line(s: String, y: Float) {
+                val t = android.text.TextUtils.ellipsize(s, tp, room, android.text.TextUtils.TruncateAt.END)
+                c.drawText(t, 0, t.length, tx, y, tp)
+            }
             tp.color = Theme.text
             tp.textSize = 15.dp
             tp.typeface = Ui.font(600)
-            c.drawText("Make Mango OS your Home Screen", l + 54.dp, b / 2f - 3.dp, tp)
+            line("Make Mango OS your Home Screen", b / 2f - 3.dp)
             tp.color = Theme.text2
             tp.textSize = 12.5f.dp
             tp.typeface = Ui.font(400)
-            c.drawText("Switch back anytime in Mango Settings", l + 54.dp, b / 2f + 15.dp, tp)
-            btn.set(r - 104.dp, b / 2f - 17.dp, r - 40.dp, b / 2f + 17.dp)
-            tp.color = Theme.accent
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.accent }
-            c.drawRoundRect(btn, 17.dp, 17.dp, p)
+            line("Switch back anytime in Mango Settings", b / 2f + 15.dp)
+            fill.color = Theme.accent
+            c.drawRoundRect(btn, 17.dp, 17.dp, fill)
             tp.color = android.graphics.Color.WHITE
             tp.typeface = Ui.font(600)
             tp.textSize = 15.dp

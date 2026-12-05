@@ -61,22 +61,51 @@ medium and large sizes. You can also add normal Android widgets from any app.
 your notifications as glass cards (swipe sideways to clear, tap a stack to expand), music
 controls, a flashlight button and a camera button.
 
+**Dynamic Island** (new in 1.3): a black pill around the front camera that morphs like the
+iPhone's, with a bouncy spring.
+- **Live activities**: phone and WhatsApp-style calls (incoming call with Answer / Decline, then a
+  call timer), music (artwork, a waveform in the song's colour, progress, play / pause / skip),
+  timers, stopwatch and ringing alarms, Maps navigation, downloads and Quick Share (progress ring),
+  screen and voice recording, and the flashlight.
+- **Alerts**: new messages drop out of the island (sender, two lines of the message, tap to open),
+  plus Silent / Vibrate / Ring, Do Not Disturb (Modes and Routines), Power saving, Airplane mode,
+  Charging with battery level, Low battery, headphones / earbuds connecting, and a padlock when you
+  unlock.
+- **Gestures** like iOS: tap to open the app; touch and hold (or pull down) to expand; swipe
+  sideways to tuck an activity away; tap outside to close it. With two activities at once, the
+  second becomes a small bubble next to the island.
+- **Move and resize it**: Settings › Dynamic Island › *Move on Screen* (drag it, tap to finish),
+  or the Width / Height / Left–Right / Up–Down sliders. Each kind of activity has its own switch.
+- The app you're in doesn't show its own activity twice, and the island hides in landscape
+  (videos, games), except for incoming calls.
+
+Turning it on: Settings › Dynamic Island › **Turn On Dynamic Island** opens Android's Accessibility
+settings. Pick **Mango Dynamic Island** and turn it on. An accessibility service is the only way an
+app is allowed to draw around the camera, above the status bar. Mango's only learns which app is
+open. It can't read what's on your screen and sends nothing anywhere. If the switch is greyed out,
+use **App info › ⋮ › Allow restricted settings**, as for notification access. Calls, music, timers
+and messages also need **Notification Access**.
+
 **Settings** (the *Mango Settings* app) slides up as an iOS-style sheet with search:
 appearance (light / dark / automatic), 9 built-in wallpapers or your own photo, icon style and
 size, **GUI Scale** (makes all of Mango OS bigger or smaller), grid, dock, gestures, widgets and
-weather location, lock screen options, hidden apps, and motion & battery options.
+weather location, lock screen options, Dynamic Island, hidden apps, and motion & battery options.
 
 ## Smooth and light on battery
 
 - The screen runs at 120 Hz while something moves and drops back when everything is still.
-- **Motion Blur** (Settings › Motion & Battery): a light camera-like blur on fast page swipes and a
-  zoom blur when you come back home. Only active while moving.
+- **Motion Blur** (Settings › Motion & Battery): a camera-like blur on fast page swipes and a
+  zoom blur when you come back home. The **Strength** slider goes from Off to 100%. Only active while
+  moving.
 - Folders, menus and search blur the home screen with a single still picture, taken once, instead of
   blurring live on every frame.
 - The Mango wallpaper is also set as the phone's wallpaper (Settings › Wallpaper › Use as Phone
   Wallpaper). This stops the flash of another wallpaper when you close an app, and Android draws it
   for free.
-- Nothing runs in the background: no service, no timers. Clock widgets refresh once a minute and
+- Nothing runs in the background except the Dynamic Island, if you turn it on. It only redraws when
+  something changes. Its waveform and clocks tick only while they're on screen, and never with the
+  screen off.
+- No other services and no timers. Clock widgets refresh once a minute and
   only while visible. Weather updates at most every 30 minutes and only when a weather widget is
   showing. It uses network location, not GPS.
 - **Follow Power Saving** (on by default) turns on Reduce Motion and Reduce Transparency

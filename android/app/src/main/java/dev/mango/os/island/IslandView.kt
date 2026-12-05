@@ -105,6 +105,12 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
 
     val isExpanded get() = mode == Mode.EXPANDED || mode == Mode.MESSAGE
 
+    /** The notification shade came down: fold away an island you opened, but never a ringing call or alarm or a new message. */
+    fun collapseForShade() {
+        val l = primary ?: return
+        if (mode == Mode.EXPANDED && !(l.kind == Kind.CALL && l.incoming) && l.kind != Kind.ALARM) collapse()
+    }
+
     /** Whether the island should take touches right now (an idle pill lets them through). */
     val touchable get() = mode != Mode.HIDDEN && mode != Mode.IDLE
 
@@ -114,14 +120,14 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         refresh()
     }
 
+    val expandedLive: String? get() = expandedId
+
     fun expand(id: String) {
-        android.util.Log.w("IslandDbg", "expand $id")
         expandedId = id
         refresh()
     }
 
     fun collapse() {
-        android.util.Log.w("IslandDbg", "collapse from", Throwable())
         if (mode == Mode.MESSAGE) IslandHub.dismissAlert()
         expandedId = null
         refresh()
@@ -192,12 +198,25 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
 
     private fun neededHeight(hh: Float) = (top + hh + 16.dp).toInt()
 
-    private fun rectFor(ww: Float, hh: Float) = RectF(cx - ww / 2f, top, cx + ww / 2f, top + hh)
+    /** Centre for a shape this wide: stays on screen even if you moved the island to one side. */
+    private fun centreFor(ww: Float): Float {
+        val m = 6.dp
+        return if (ww + 2 * m >= screenW) screenW / 2f else cx.coerceIn(ww / 2f + m, screenW - ww / 2f - m)
+    }
+
+    private fun rectFor(ww: Float, hh: Float): RectF { val x = centreFor(ww); return RectF(x - ww / 2f, top, x + ww / 2f, top + hh) }
 
     private fun bubbleRect(): RectF? {
         if (secondary == null) return null
-        val l = cx + compactW / 2f + 6.dp
+        val l = bubbleLeft(compactW)
         return RectF(l, top, l + baseH, top + baseH)
+    }
+
+    /** The second activity's bubble sits right of the island, or left when there's no room. */
+    private fun bubbleLeft(islandW: Float): Float {
+        val ic = centreFor(islandW)
+        val right = ic + islandW / 2f + 6.dp
+        return if (right + baseH <= screenW - 4.dp) right else ic - islandW / 2f - 6.dp - baseH
     }
 
     /** Once the shape has settled: shrink the windows to it. */
@@ -213,9 +232,10 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         if (w <= 0f) return
         val sc = 1f + 0.035f * press
         c.save()
-        c.scale(sc, sc, cx, top + h / 2f)
+        c.scale(sc, sc, centreFor(w), top + h / 2f)
         val radius = min(h / 2f, 46.dp)
-        shape.set(cx - w / 2f, top, cx + w / 2f, top + h)
+        val sx = centreFor(w)
+        shape.set(sx - w / 2f, top, sx + w / 2f, top + h)
         c.drawRoundRect(shape, radius, radius, black)
         if (mode == Mode.EDIT) {
             p.style = Paint.Style.STROKE; p.strokeWidth = 2.dp; p.color = 0xFF0A84FF.toInt()
@@ -235,7 +255,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         // detached circle for a second activity
         if (bubble > 0.02f && secondary != null) {
             val d = baseH * bubble
-            val bx = cx + w / 2f + 6.dp + baseH / 2f
+            val bx = bubbleLeft(w) + baseH / 2f
             val by = top + baseH / 2f
             c.drawCircle(bx, by, d / 2f, black)
             r.set(bx - d * 0.3f, by - d * 0.3f, bx + d * 0.3f, by + d * 0.3f)
@@ -268,14 +288,15 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         val right = rect.right - inset * 1.4f
         val cy = rect.centerY()
         val ts = baseH * 0.42f
+        val room = right - (rect.centerX() + camGap)
         when (l.kind) {
             Kind.MEDIA -> drawWave(c, right - s * 1.1f, cy, s * 1.1f, s * 0.8f, l.accent, alpha, l.playing)
-            Kind.CALL -> text(c, if (l.incoming) "Call" else if (l.showChrono) l.chrono() else "●", right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT)
-            Kind.TIMER, Kind.RECORDING, Kind.ONGOING -> text(c, if (l.showChrono || l.base > 0) l.chrono() else l.text.take(8), right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT)
-            Kind.ALARM -> text(c, "Alarm", right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT)
-            Kind.NAV -> text(c, l.title.take(9), right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT)
+            Kind.CALL -> text(c, if (l.incoming) "Call" else if (l.showChrono) l.chrono() else "●", right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT, maxW = room)
+            Kind.TIMER, Kind.RECORDING, Kind.ONGOING -> text(c, if (l.showChrono) l.chrono() else l.text.ifEmpty { l.title }, right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT, maxW = room)
+            Kind.ALARM -> text(c, "Alarm", right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT, maxW = room)
+            Kind.NAV -> text(c, l.title, right, cy + ts * 0.36f, ts, 600, l.accent, alpha, Paint.Align.RIGHT, maxW = room)
             Kind.PROGRESS -> drawRing(c, right - s / 2f, cy, s * 0.42f, l, alpha)
-            Kind.FLASHLIGHT -> text(c, "On", right, cy + ts * 0.36f, ts, 600, 0xFFFFD60A.toInt(), alpha, Paint.Align.RIGHT)
+            Kind.FLASHLIGHT -> text(c, "On", right, cy + ts * 0.36f, ts, 600, 0xFFFFD60A.toInt(), alpha, Paint.Align.RIGHT, maxW = room)
         }
     }
 
@@ -380,7 +401,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
                     bx += rad * 2 + 12.dp
                 }
                 text(c, l.title, rect.right - pad, cy - 14.dp, 14.dp, 600, 0xFFFF9F0A.toInt(), alpha, Paint.Align.RIGHT)
-                text(c, l.chrono(), rect.right - pad, cy + 24.dp, 40.dp, 300, 0xFFFF9F0A.toInt(), alpha, Paint.Align.RIGHT)
+                text(c, if (l.showChrono) l.chrono() else l.text, rect.right - pad, cy + 24.dp, if (l.showChrono) 40.dp else 22.dp, 300, 0xFFFF9F0A.toInt(), alpha, Paint.Align.RIGHT, maxW = rect.width() / 2f)
             } else drawGeneric(c, rect, l, alpha, interactive)
             else -> drawGeneric(c, rect, l, alpha, interactive)
         }
@@ -398,7 +419,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
                 else drawLeading(c, r, l, alpha)
                 val tx = r.right + 14.dp
                 val big = when (l.kind) {
-                    Kind.TIMER, Kind.RECORDING, Kind.ONGOING, Kind.ALARM -> if (l.showChrono || l.kind == Kind.TIMER) l.chrono() else ""
+                    Kind.TIMER, Kind.RECORDING, Kind.ONGOING, Kind.ALARM -> if (l.showChrono) l.chrono() else ""
                     Kind.PROGRESS -> if (l.progressMax > 0) "${(100f * l.progress / l.progressMax).toInt()}%" else ""
                     else -> ""
                 }
@@ -501,6 +522,27 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         }
     }
 
+    private val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private var layoutText: String? = null
+    private var layoutW = 0
+    private var layout: android.text.StaticLayout? = null
+
+    /** Kept between frames: only rebuilt when the message or width changes. */
+    private fun messageLayout(text: String, w: Int): android.text.StaticLayout {
+        layout?.let { if (text == layoutText && w == layoutW && it.paint.textSize == 14.5f.dp) return it }
+        bodyPaint.textSize = 14.5f.dp
+        bodyPaint.typeface = Ui.font(400)
+        bodyPaint.color = Color.WHITE
+        val l = android.text.StaticLayout.Builder.obtain(text, 0, text.length, bodyPaint, w)
+            .setMaxLines(2)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .setLineSpacing(1.dp, 1f)
+            .setIncludePad(false)
+            .build()
+        layout = l; layoutText = text; layoutW = w
+        return l
+    }
+
     private fun drawMessage(c: Canvas, rect: RectF, a: Alert, alpha: Float, interactive: Boolean) {
         val pad = 16.dp
         val s = 44.dp
@@ -511,13 +553,14 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         val maxW = rect.right - pad - tx - 36.dp
         text(c, a.title, tx, top0 + 17.dp, 16.dp, 600, Color.WHITE, alpha, maxW = maxW)
         text(c, "now", rect.right - pad, top0 + 15.dp, 12.dp, 500, 0x80FFFFFF.toInt(), alpha, Paint.Align.RIGHT)
-        // two lines of the message
-        tp.textSize = 14.5f.dp; tp.typeface = Ui.font(400)
-        val lineW = rect.right - pad - tx
-        val first = TextUtils.ellipsize(a.text, tp, lineW * 2.0f, TextUtils.TruncateAt.END).toString()
-        val cut = tp.breakText(first, true, lineW, null)
-        text(c, first.take(cut), tx, top0 + 38.dp, 14.5f.dp, 400, 0xCCFFFFFF.toInt(), alpha)
-        if (cut < first.length) text(c, first.substring(cut).trimStart(), tx, top0 + 57.dp, 14.5f.dp, 400, 0xCCFFFFFF.toInt(), alpha, maxW = lineW)
+        // up to two lines of the message, wrapped at words
+        val lineW = (rect.right - pad - tx).toInt().coerceAtLeast(1)
+        val layout = messageLayout(a.text, lineW)
+        bodyPaint.alpha = (0xCC * alpha).toInt()
+        c.save()
+        c.translate(tx, top0 + 24.dp)
+        layout.draw(c)
+        c.restore()
         actionRow(c, rect, a.actions, 0xFF0A84FF.toInt(), alpha, interactive)
     }
 
@@ -680,10 +723,10 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
     private var moved = false
     private var longDone = false
     private val long = Runnable {
-        longDone = true
+        // only counts as a long press where it does something, so a slow tap on a button still works
         when (mode) {
-            Mode.COMPACT -> primary?.let { Ui.thud(this); expand(it.id) }
-            Mode.MESSAGE -> { IslandHub.holdAlert(); Ui.thud(this) }
+            Mode.COMPACT -> primary?.let { longDone = true; Ui.thud(this); expand(it.id) }
+            Mode.MESSAGE -> { longDone = true; IslandHub.holdAlert(); Ui.thud(this) }
             else -> {}
         }
     }

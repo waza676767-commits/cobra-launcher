@@ -133,6 +133,19 @@ object IslandHub {
     // ------------------------------------------------------------------ alerts
 
     fun post(a: Alert) {
+        if (dev.mango.os.BuildConfig.DEBUG) android.util.Log.d("IslandAlert", "${a.kind} ${a.title}")
+        // the same kind again (e.g. flipping Silent on and off quickly): update it instead of queueing
+        if (a.kind != AlertKind.MESSAGE) {
+            if (alert?.kind?.let { sameGroup(it, a.kind) } == true) {
+                alert = a
+                main.removeCallbacks(endAlert)
+                main.postDelayed(endAlert, a.duration)
+                changed()
+                return
+            }
+            val i = alerts.indexOfLast { sameGroup(it.kind, a.kind) }
+            if (i >= 0) { alerts[i] = a; return }
+        }
         if (alert == null) {
             alert = a
             main.postDelayed(endAlert, a.duration)
@@ -141,6 +154,17 @@ object IslandHub {
             alerts.addLast(a)
         }
         changed()
+    }
+
+    private fun sameGroup(x: AlertKind, y: AlertKind): Boolean {
+        fun g(k: AlertKind) = when (k) {
+            AlertKind.SILENT, AlertKind.VIBRATE, AlertKind.RING -> 1
+            AlertKind.FOCUS_ON, AlertKind.FOCUS_OFF -> 2
+            AlertKind.LOW_POWER_ON, AlertKind.LOW_POWER_OFF -> 3
+            AlertKind.AIRPLANE_ON, AlertKind.AIRPLANE_OFF -> 4
+            else -> 10 + k.ordinal
+        }
+        return g(x) == g(y)
     }
 
     /** Keep the current alert up while it's being looked at (expanded / touched). */
@@ -194,9 +218,11 @@ object IslandHub {
         val pkgLow = sbn.packageName.lowercase()
         val kind: Kind? = when {
             cat == Notification.CATEGORY_CALL || callType != 0 -> Kind.CALL
+            // running timers / stopwatches tick a chronometer (Google Clock files timers under "alarm")
+            cat == Notification.CATEGORY_STOPWATCH || (ongoing && chrono && (cat == Notification.CATEGORY_ALARM || "clock" in pkgLow || "timer" in title.lowercase())) -> Kind.TIMER
             cat == Notification.CATEGORY_ALARM && ongoing -> Kind.ALARM
             cat == Notification.CATEGORY_NAVIGATION -> Kind.NAV
-            cat == Notification.CATEGORY_STOPWATCH || (ongoing && chrono && ("clock" in pkgLow || "timer" in title.lowercase())) -> Kind.TIMER
+            ongoing && "clock" in pkgLow && cat != Notification.CATEGORY_REMINDER -> Kind.TIMER
             ongoing && (("recorder" in pkgLow) || ("record" in title.lowercase())) -> Kind.RECORDING
             ongoing && (pMax > 0 || indet) && cat != Notification.CATEGORY_SERVICE -> Kind.PROGRESS
             ongoing && chrono -> Kind.ONGOING
@@ -235,7 +261,9 @@ object IslandHub {
                 else -> 0xFF0A84FF.toInt()
             }
             val isNew = !lives.containsKey(sbn.key)
+            val wasIncoming = lives[sbn.key]?.incoming == true
             putLive(l)
+            if (wasIncoming && !l.incoming) wantCompact?.invoke(l.id)
             if (isNew && !quiet && (l.incoming || kind == Kind.ALARM)) wantExpand?.invoke(l.id)
             return
         }
@@ -253,9 +281,28 @@ object IslandHub {
         seenMessages[sbn.key] = sig
         if (seenMessages.size > 60) seenMessages.remove(seenMessages.keys.first())
         val replyless = (n.actions ?: emptyArray()).filter { it.remoteInputs.isNullOrEmpty() }.take(2)
+        // chats: the newest message and who sent it (group chats: "Name: message" under the group name)
+        var showTitle = title
+        var showText = text
+        try {
+            @Suppress("DEPRECATION")
+            val last = ex.getParcelableArray(Notification.EXTRA_MESSAGES)?.lastOrNull() as? android.os.Bundle
+            if (last != null) {
+                @Suppress("DEPRECATION")
+                val sender = (last.getParcelable<android.app.Person>("sender_person")?.name ?: last.getCharSequence("sender"))?.toString()
+                val body = last.getCharSequence("text")?.toString()
+                val convo = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+                val group = ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
+                if (!body.isNullOrBlank()) {
+                    showTitle = (if (group) convo else sender ?: convo) ?: title
+                    showText = if (group && !sender.isNullOrBlank()) "$sender: $body" else body
+                }
+            }
+        } catch (e: Exception) {
+        }
         post(
             Alert(
-                AlertKind.MESSAGE, title.ifEmpty { appLabel?.invoke(sbn.packageName) ?: "" }, text, sbn.packageName,
+                AlertKind.MESSAGE, showTitle.ifEmpty { appLabel?.invoke(sbn.packageName) ?: "" }, showText, sbn.packageName,
                 n.getLargeIcon()?.let { loadIcon(it, sbn) } ?: icon(sbn.packageName), n.contentIntent, duration = 4200L,
                 actions = replyless.map { a -> Act(a.title?.toString().orEmpty(), a.actionIntent, Role.NEUTRAL) }
             )
@@ -269,6 +316,8 @@ object IslandHub {
 
     /** Ask the island to open an activity right away (incoming call, ringing alarm). */
     var wantExpand: ((String) -> Unit)? = null
+    /** An incoming call was answered: fold the island back to the compact call timer. */
+    var wantCompact: ((String) -> Unit)? = null
     var appLabel: ((String) -> String?)? = null
     var context: android.content.Context? = null
 

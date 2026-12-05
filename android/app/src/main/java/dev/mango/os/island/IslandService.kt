@@ -74,6 +74,7 @@ class IslandService : AccessibilityService(), IslandView.Host {
         IslandHub.context = applicationContext
         IslandHub.appLabel = { pkg -> AppRepository.forPackage(pkg)?.label }
         IslandHub.wantExpand = { id -> island?.expand(id) }
+        IslandHub.wantCompact = { id -> island?.let { if (it.expandedLive == id) it.collapse() } }
         IslandHub.listen(hubListener)
         NotificationHub.listenMedia(mediaListener)
         IslandHub.onMedia(NotificationHub.media)
@@ -92,6 +93,7 @@ class IslandService : AccessibilityService(), IslandView.Host {
         NotificationHub.unlistenMedia(mediaListener)
         Prefs.unlisten(prefsListener)
         IslandHub.wantExpand = null
+        IslandHub.wantCompact = null
         instance = null
         notifyRunning()
         super.onDestroy()
@@ -103,8 +105,8 @@ class IslandService : AccessibilityService(), IslandView.Host {
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg == "com.android.systemui") {
-            // notification shade / recents: tuck an expanded island away
-            if (island?.isExpanded == true) island?.collapse()
+            // shade / recents / heads-up: fold away an island you opened (not calls, alarms or messages)
+            island?.collapseForShade()
             return
         }
         if (isKeyboard(pkg)) return
@@ -383,7 +385,7 @@ class IslandService : AccessibilityService(), IslandView.Host {
                         java.io.File(filesDir, "snap-island-" + (i.getStringExtra("n") ?: "0") + ".png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
                         java.io.File(filesDir, "island-state.txt").writeText(
                             "draw=${drawLp.width}x${drawLp.height} touch=${touchLp.x},${touchLp.y} ${touchLp.width}x${touchLp.height} touchable=${touchLp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE == 0} " +
-                                "view=${v.width}x${v.height} vis=${v.visibility} cx=${v.cx} top=${v.top} land=$landscape fg=${IslandHub.foregroundPkg} mode=${v.debugMode}\n"
+                                "view=${v.width}x${v.height} vis=${v.visibility} cx=${v.cx} top=${v.top} land=$landscape fg=${IslandHub.foregroundPkg} mode=${v.debugMode} dx=${Prefs.islandDx} dy=${Prefs.islandDy}\n"
                         )
                     }
                     "demo" -> demo()
@@ -404,11 +406,36 @@ class IslandService : AccessibilityService(), IslandView.Host {
                     "clear" -> { Kind.values().forEach { IslandHub.removeLive("debug-" + it.name) }; IslandHub.dismissAlert(); v.collapse() }
                     "expand" -> IslandHub.shown().firstOrNull()?.let { v.expand(it.id) }
                     "collapse" -> v.collapse()
+                    "swipe" -> {
+                        val x = i.getStringExtra("x")?.toFloatOrNull() ?: return
+                        val y = i.getStringExtra("y")?.toFloatOrNull() ?: return
+                        val dx = i.getStringExtra("dx")?.toFloatOrNull() ?: 0f
+                        val dy = i.getStringExtra("dy")?.toFloatOrNull() ?: 0f
+                        val now = android.os.SystemClock.uptimeMillis()
+                        for (k in 0..5) {
+                            val a = if (k == 0) MotionEvent.ACTION_DOWN else if (k == 5) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
+                            val px = x + dx * k / 5f
+                            val py = y + dy * k / 5f
+                            val ev = MotionEvent.obtain(now, now, a, px, py, 0)
+                            v.touch(ev, px, py)
+                            ev.recycle()
+                        }
+                    }
+                    "tap" -> {
+                        val x = i.getStringExtra("x")?.toFloatOrNull() ?: return
+                        val y = i.getStringExtra("y")?.toFloatOrNull() ?: return
+                        val now = android.os.SystemClock.uptimeMillis()
+                        for (a in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                            val ev = MotionEvent.obtain(now, now, a, x, y, 0)
+                            v.touch(ev, x, y)
+                            ev.recycle()
+                        }
+                    }
                     "touch" -> {
                         val x = i.getStringExtra("x")?.toFloatOrNull() ?: return
                         val y = i.getStringExtra("y")?.toFloatOrNull() ?: return
                         val now = android.os.SystemClock.uptimeMillis()
-                        val a = when (i.getStringExtra("a")) { "down" -> MotionEvent.ACTION_DOWN; "up" -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                        val a = when (i.getStringExtra("a")) { "down" -> MotionEvent.ACTION_DOWN; "up" -> MotionEvent.ACTION_UP; "outside" -> MotionEvent.ACTION_OUTSIDE; else -> MotionEvent.ACTION_MOVE }
                         val ev = MotionEvent.obtain(now, now, a, x, y, 0)
                         v.touch(ev, x, y)
                         ev.recycle()
@@ -501,16 +528,30 @@ class IslandService : AccessibilityService(), IslandView.Host {
 
     private fun batteryLevel(): Int = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
 
+    private var ringerMode = -1
+    private var lastFocusChange = 0L
+    private val ringerAlert = Runnable {
+        val dnd = getSystemService(NotificationManager::class.java).currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        if (android.os.SystemClock.uptimeMillis() - lastFocusChange < 1500 || (dnd && ringerMode == AudioManager.RINGER_MODE_SILENT)) return@Runnable
+        when (ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> IslandHub.post(Alert(AlertKind.SILENT, "Silent"))
+            AudioManager.RINGER_MODE_VIBRATE -> IslandHub.post(Alert(AlertKind.VIBRATE, "Vibrate"))
+            AudioManager.RINGER_MODE_NORMAL -> IslandHub.post(Alert(AlertKind.RING, "Ring"))
+        }
+    }
+
     private fun systemEvent(i: Intent) {
         when (i.action) {
             AudioManager.RINGER_MODE_CHANGED_ACTION -> if (Prefs.islandModes) {
-                when (i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1)) {
-                    AudioManager.RINGER_MODE_SILENT -> IslandHub.post(Alert(AlertKind.SILENT, "Silent"))
-                    AudioManager.RINGER_MODE_VIBRATE -> IslandHub.post(Alert(AlertKind.VIBRATE, "Vibrate"))
-                    AudioManager.RINGER_MODE_NORMAL -> IslandHub.post(Alert(AlertKind.RING, "Ring"))
-                }
+                // wait a moment: Do Not Disturb mutes the ringer too, and then only the Focus alert should show
+                val mode = i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1)
+                main.removeCallbacks(ringerAlert)
+                ringerMode = mode
+                main.postDelayed(ringerAlert, 450)
             }
             NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> if (Prefs.islandModes) {
+                main.removeCallbacks(ringerAlert)
+                lastFocusChange = android.os.SystemClock.uptimeMillis()
                 val f = getSystemService(NotificationManager::class.java).currentInterruptionFilter
                 IslandHub.post(Alert(if (f == NotificationManager.INTERRUPTION_FILTER_ALL) AlertKind.FOCUS_OFF else AlertKind.FOCUS_ON, "Focus"))
             }

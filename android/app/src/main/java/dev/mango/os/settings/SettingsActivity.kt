@@ -359,7 +359,7 @@ class SettingsActivity : Activity() {
             nav("Home Screen", Glyph.PHONE, indigo, "${Prefs.columns}×${Prefs.rows}") { push("home") }
             nav("Widgets", Glyph.WIDGETS, blue) { push("widgets") }
             nav("Lock Screen", Glyph.LOCK, purple, if (Prefs.lockEnabled) "On" else "Off") { push("lock") }
-            nav("Dynamic Island", Glyph.ISLAND, 0xFF1C1C1E.toInt(), if (!IslandService.running) "Off" else if (Prefs.islandEnabled) "On" else "Off") { push("island") }
+            nav("Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), if (!IslandService.running) "Off" else if (Prefs.islandEnabled) "On" else "Off") { push("island") }
             nav("Notifications", Glyph.BELL, red, if (NotificationHub.hasAccess(this@SettingsActivity)) null else "Needs access") { push("notifications") }
         }
         p.group {
@@ -713,14 +713,14 @@ class SettingsActivity : Activity() {
         val on = IslandService.running
         if (!on) {
             p.group(footer = "Android only lets an accessibility service draw around the camera, above the status bar. Mango's reads nothing on your screen: it only learns which app is open, so that app's own activity isn't shown twice.\n\nIf the switch is greyed out: App info › ⋮ (top-right) › “Allow restricted settings”, then try again.") {
-                nav("Turn On Dynamic Island", Glyph.ISLAND, 0xFF1C1C1E.toInt(), "Off", "Accessibility › Installed apps › Mango Dynamic Island") { openIslandSettings() }
+                nav("Turn On Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), "Off", "Accessibility › Installed apps › Mango Dynamic Island") { openIslandSettings() }
                 nav("App Info", Glyph.INFO, gray) {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }
             }
         } else {
             p.group(footer = "Tap the island to open the app. Touch and hold, or pull it down, to expand it. Swipe it sideways to tuck an activity away. With two going at once, the second one becomes a bubble next to it.") {
-                toggle("Dynamic Island", Prefs.islandEnabled, Glyph.ISLAND, 0xFF1C1C1E.toInt()) { Prefs.islandEnabled = it; refresh() }
+                toggle("Dynamic Island", Prefs.islandEnabled, Glyph.ISLAND, 0xFF48484A.toInt()) { Prefs.islandEnabled = it; refresh() }
                 if (Prefs.islandEnabled) {
                     button("Try It") { IslandService.instance?.demo() }
                     button("Move on Screen…") {
@@ -753,7 +753,7 @@ class SettingsActivity : Activity() {
                 toggle("Show When Idle", Prefs.islandIdle, subtitle = "Keep the black pill around the camera when nothing is going on") { Prefs.islandIdle = it }
                 toggle("Hide in Landscape", Prefs.islandHideFullscreen, subtitle = "Full-screen videos and games. Incoming calls still show") { Prefs.islandHideFullscreen = it }
             }
-            p.group("Show in the Island", footer = "Silent, Vibrate, Ring, Do Not Disturb, Modes and Routines and Airplane mode appear as quick alerts, like flipping the iPhone's switch.") {
+            p.group("Show in the Island", footer = "Silent, Vibrate, Ring, Do Not Disturb, Modes and Routines and Airplane mode appear as quick alerts, like flipping the iPhone's switch.\n\nTip: so new messages don't pop up twice, set One UI's Settings › Notifications › Notification pop-up style to “Brief”, or turn pop-ups off.") {
                 toggle("Calls", Prefs.islandCalls, Glyph.HANDSET, green, "Incoming calls with Answer / Decline, call timer") { Prefs.islandCalls = it }
                 toggle("Music & Videos", Prefs.islandMusic, Glyph.NOTE, pink, "Artwork, live waveform, controls and progress") { Prefs.islandMusic = it }
                 toggle("Messages", Prefs.islandMessages, Glyph.BUBBLE, green, "New notifications drop out of the island") { Prefs.islandMessages = it }
