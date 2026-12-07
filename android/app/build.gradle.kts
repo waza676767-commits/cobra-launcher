@@ -11,8 +11,8 @@ android {
         applicationId = "dev.mango.os"
         minSdk = 31
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     // Signing: a personal key kept OUT of git. Put it at app/mango.jks (or point MANGO_KEYSTORE at it)

@@ -369,7 +369,19 @@ object IslandHub {
 
     // ------------------------------------------------------------------ music
 
-    private val pauseTimeout = Runnable { removeLive("media") }
+    /**
+     * Like iOS: a paused song leaves the island a few seconds after it stops (it stays while you
+     * have it open), and a session that's already paused never shows up there at all.
+     */
+    private val pauseTimeout: Runnable = object : Runnable {
+        override fun run() {
+            if (isOpen?.invoke("media") == true) { main.postDelayed(this, PAUSED_LINGER); return }
+            if (lives["media"]?.playing == false) removeLive("media")
+        }
+    }
+    /** Asks the island whether an activity is open (expanded) right now. */
+    var isOpen: ((String) -> Boolean)? = null
+    private const val PAUSED_LINGER = 6_000L
 
     fun onMedia(mc: MediaController?) {
         val md = mc?.metadata
@@ -379,26 +391,40 @@ object IslandHub {
         }
         val st = mc.playbackState
         val playing = st?.state == PlaybackState.STATE_PLAYING || st?.state == PlaybackState.STATE_BUFFERING
+        val art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        applyMedia(
+            mc.packageName, md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
+            md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
+            art, playing, md.getLong(MediaMetadata.METADATA_KEY_DURATION), st?.position ?: 0L,
+            st?.lastPositionUpdateTime ?: SystemClock.elapsedRealtime(), st?.playbackSpeed ?: 1f, mc.sessionActivity
+        )
+    }
+
+    /** Everything [onMedia] does once the controller is read (also driven by the debug hook). */
+    fun applyMedia(
+        pkg: String, titleNow: String, artist: String, art: Bitmap?, playing: Boolean,
+        duration: Long, position: Long, positionAt: Long, speed: Float, intent: android.app.PendingIntent?
+    ) {
+        if (!playing && !lives.containsKey("media")) return
         val l = lives["media"] ?: Live("media", Kind.MEDIA)
         val wasTitle = l.title
         val wasPlaying = l.playing
         val fresh = !lives.containsKey("media")
-        val art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-        val titleNow = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         if (art !== l.art) l.accent = if (art != null) accentOf(art) else 0xFFFF375F.toInt()
-        l.pkg = mc.packageName
+        l.pkg = pkg
         l.title = titleNow
-        l.text = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+        l.text = artist
         l.art = art
         l.playing = playing
-        l.duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
-        l.position = st?.position ?: 0L
-        l.positionAt = st?.lastPositionUpdateTime ?: SystemClock.elapsedRealtime()
-        l.speed = st?.playbackSpeed ?: 1f
-        l.contentIntent = mc.sessionActivity
-        main.removeCallbacks(pauseTimeout)
-        if (!playing) main.postDelayed(pauseTimeout, 3 * 60_000L)
+        l.duration = duration
+        l.position = position
+        l.positionAt = positionAt
+        l.speed = speed
+        l.contentIntent = intent
+        // only a real play → pause change starts the countdown; later updates while paused don't reset it
+        if (playing) main.removeCallbacks(pauseTimeout)
+        else if (wasPlaying || fresh) { main.removeCallbacks(pauseTimeout); main.postDelayed(pauseTimeout, PAUSED_LINGER) }
         // keep its place in the "newest" order unless the song changed
         lives["media"] = l
         if (fresh || wasTitle != titleNow || wasPlaying != playing) l.updated = System.currentTimeMillis()

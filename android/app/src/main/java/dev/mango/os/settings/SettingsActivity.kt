@@ -1002,7 +1002,7 @@ class SettingsActivity : Activity() {
             val keys = sampleKeys()
             val size = 48.dpi * 2
             Thread {
-                val out = keys.mapNotNull { k -> AppRepository[k]?.let { IconFactory.render(it, size, style, Prefs.tintColor) } }
+                val out = keys.mapNotNull { k -> AppRepository[k]?.let { IconFactory.render(it, size, IconFactory.styleFor(style), Prefs.tintColor) } }
                 post { samples.clear(); samples.addAll(out); strip.invalidate() }
             }.start()
         }

@@ -47,6 +47,27 @@ object WallpaperArt {
     private fun c(hex: Long) = hex.toInt()
 
     val all = listOf(
+        // placeholder: find("liquid") picks Obsidian or Pearl for the current appearance
+        Spec("liquid", "Liquid", 0, 0, emptyList(), "none", intArrayOf()),
+        Spec(
+            "obsidian", "Obsidian", c(0xFF09090C), c(0xFF111115),
+            listOf(
+                Blob(0.92f, 0.08f, 0.8f, c(0xFF4C5160), 0.5f),
+                Blob(0.05f, 0.52f, 0.6f, c(0xFF2A2D36), 0.45f),
+                Blob(0.55f, 1.02f, 0.9f, c(0xFF363945), 0.4f)
+            ),
+            "orbs", intArrayOf(c(0xFF2C2E35), c(0xFF23252B), c(0xFF33353D))
+        ),
+        Spec(
+            "pearl", "Pearl", c(0xFFF3F3F6), c(0xFFDDDEE4),
+            listOf(
+                Blob(0.9f, 0.08f, 0.8f, c(0xFFFFFFFF), 0.9f),
+                Blob(0.05f, 0.55f, 0.6f, c(0xFFC8CAD3), 0.45f),
+                Blob(0.55f, 1.02f, 0.9f, c(0xFFE6E7EE), 0.6f)
+            ),
+            "orbs", intArrayOf(c(0xFFFDFDFE), c(0xFFF1F2F5), c(0xFFF7F7FA)),
+            light = true
+        ),
         Spec(
             "lagoon", "Lagoon", c(0xFF031033), c(0xFF0A2B66),
             listOf(
@@ -131,7 +152,10 @@ object WallpaperArt {
         )
     )
 
-    fun find(id: String): Spec = all.firstOrNull { it.id == id } ?: all[0]
+    /** The wallpaper actually painted for [id]: "liquid" follows Dark / Light mode. */
+    fun resolve(id: String): String = if (id == "liquid") (if (dev.mango.os.core.Theme.dark) "obsidian" else "pearl") else id
+
+    fun find(id: String): Spec = resolve(id).let { r -> all.firstOrNull { it.id == r && it.id != "liquid" } } ?: all[1]
 
     fun render(spec: Spec, w: Int, h: Int): Bitmap {
         val s = w / 1080f
@@ -164,6 +188,7 @@ object WallpaperArt {
         when (spec.shape) {
             "petals" -> petals(c, spec, w, h, s, rnd)
             "waves" -> waves(c, spec, w, h, s, rnd)
+            "orbs" -> orbs(c, spec, w, h, s)
         }
         grain(c, w, h, spec.light, rnd)
         return out
@@ -218,6 +243,62 @@ object WallpaperArt {
             path.close()
             val color = spec.palette[i % spec.palette.size]
             glassShape(c, path, w / 2f, h.toFloat(), w / 2f, baseY - amp, color, s, spec.light)
+        }
+    }
+
+    /**
+     * Three large glass pebbles in one colour family, lit softly from the top-left: depth comes
+     * from their shadows and the light inside their edges, not from colour.
+     */
+    private fun orbs(c: Canvas, spec: Spec, w: Int, h: Int, s: Float) {
+        val light = spec.light
+        val list = listOf(
+            floatArrayOf(0.84f, 0.2f, 0.4f),
+            floatArrayOf(0.1f, 0.5f, 0.27f),
+            floatArrayOf(0.72f, 0.82f, 0.46f)
+        )
+        for ((i, o) in list.withIndex()) {
+            val cx = o[0] * w
+            val cy = o[1] * h
+            val r = o[2] * w
+            val path = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
+            val color = spec.palette[i % spec.palette.size]
+            // soft ambient shadow, offset down
+            val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = if (light) 0x2E3A4255 else 0x99000000.toInt()
+                maskFilter = BlurMaskFilter(70f * s, BlurMaskFilter.Blur.NORMAL)
+            }
+            c.save(); c.translate(0f, 34f * s); c.drawPath(path, shadow); c.restore()
+            // body: barely lighter at the top, where the light comes from
+            val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(cx, cy - r, cx, cy + r,
+                    argb(if (light) 0.78f else 0.92f, lighten(color, if (light) 0f else 0.06f)),
+                    argb(if (light) 0.55f else 0.92f, color), Shader.TileMode.CLAMP)
+            }
+            c.drawPath(path, body)
+            // light gathered inside the edge
+            val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = if (light) 0xB3FFFFFF.toInt() else 0x2EFFFFFF
+                maskFilter = BlurMaskFilter(46f * s, BlurMaskFilter.Blur.INNER)
+            }
+            c.drawPath(path, inner)
+            // a soft specular highlight, top-left
+            val spec2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = if (light) 0xCCFFFFFF.toInt() else 0x24FFFFFF
+                maskFilter = BlurMaskFilter(26f * s, BlurMaskFilter.Blur.NORMAL)
+            }
+            c.save()
+            c.rotate(-35f, cx - r * 0.42f, cy - r * 0.5f)
+            c.drawOval(cx - r * 0.42f - r * 0.3f, cy - r * 0.5f - r * 0.09f, cx - r * 0.42f + r * 0.3f, cy - r * 0.5f + r * 0.09f, spec2)
+            c.restore()
+            // hairline rim, bright where it faces the light
+            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2f * s
+                shader = LinearGradient(cx - r * 0.7f, cy - r * 0.7f, cx + r * 0.7f, cy + r * 0.7f,
+                    if (light) 0xFFFFFFFF.toInt() else 0x8CFFFFFF.toInt(), if (light) 0x33FFFFFF else 0x0AFFFFFF, Shader.TileMode.CLAMP)
+            }
+            c.drawPath(path, rim)
         }
     }
 

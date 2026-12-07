@@ -36,9 +36,40 @@ object DebugSnap {
         dev.mango.os.gfx.GlassPainter().drawRoundRect(rc, v, 0f, 0f, 400f, 200f, 60f)
         dev.mango.os.gfx.GlassPainter(heavy = true).drawRoundRect(rc, v, 10f, 10f, 300f, 120f, 0f)
         dev.mango.os.gfx.GlassPainter().drawPath(rc, v, android.graphics.Path().apply { addCircle(100f, 100f, 80f, android.graphics.Path.Direction.CW) }, 20f, 20f, 160f, 160f)
+        dev.mango.os.gfx.GlassPainter(dev.mango.os.gfx.GlassPainter.Kind.LENS).apply { touchAt(50f, 50f); touchAmount = 1f }
+            .drawRoundRect(rc, v, 0f, 0f, 200f, 120f, 60f)
         node.endRecording()
         "ok hw=${rc.isHardwareAccelerated} shader=${dev.mango.os.gfx.GlassPainter.shaderState()}"
     } catch (t: Throwable) { t.stackTraceToString() }
+
+    /**
+     * Emulators can't read back GPU frames, so: draw the screen in software with every glass
+     * surface left out (listed in snap-<name>-glass.json instead) and dump the backdrops the glass
+     * samples. A desktop script then renders the glass with the same optics and composites it.
+     */
+    private fun softwareSnap(a: Activity, v: android.view.View, name: String) {
+        val f = a.filesDir
+        try {
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            val list = ArrayList<String>()
+            dev.mango.os.gfx.GlassPainter.recorder = list
+            try { v.draw(Canvas(b)) } finally { dev.mango.os.gfx.GlassPainter.recorder = null }
+            File(f, "snap-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File(f, "snap-$name-glass.json").writeText(
+                "{\"dark\":${Theme.dark},\"density\":${a.resources.displayMetrics.density}," +
+                    "\"screen\":[${dev.mango.os.gfx.Backdrop.screenW},${dev.mango.os.gfx.Backdrop.screenH}]," +
+                    "\"glass\":[" + list.joinToString(",") + "]}"
+            )
+            fun dump(n: String, bm: Bitmap?) { bm ?: return; File(f, "bd-$n.png").outputStream().use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            dump("full", dev.mango.os.gfx.Backdrop.full)
+            dump("soft", dev.mango.os.gfx.Backdrop.soft)
+            dump("frost", dev.mango.os.gfx.Backdrop.frost)
+            dump("blurred", dev.mango.os.gfx.Backdrop.blurred)
+            File(f, "snap-$name.txt").writeText("ok")
+        } catch (t: Throwable) {
+            File(f, "snap-$name.txt").writeText(t.stackTraceToString())
+        }
+    }
 
     fun attach(a: Activity, name: String): BroadcastReceiver? {
         if (!BuildConfig.DEBUG) return null
@@ -47,6 +78,7 @@ object DebugSnap {
                 val v = a.window.decorView
                 if (v.width == 0) return
                 File(a.filesDir, "glass-test.txt").writeText(glassTest(v))
+                if (i.getStringExtra("sw") != null) { softwareSnap(a, v, name); return }
                 // PixelCopy reads the window as the GPU drew it, so shaders show up as on screen
                 val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
                 try {

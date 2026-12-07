@@ -63,8 +63,9 @@ class ClockView(ctx: Context) : View(ctx) {
         val d = DateFormat.format("EEEE, d MMMM", cal).toString().replaceFirstChar { it.titlecase(Locale.getDefault()) }
         date.textSize = 19.dp
         date.typeface = Ui.font(600)
-        date.color = 0xE6FFFFFF.toInt()
-        date.setShadowLayer(8.dp, 0f, 1.dp, 0x33000000)
+        val ink = Backdrop.darkInk
+        date.color = if (ink) 0xD91C1C1E.toInt() else 0xE6FFFFFF.toInt()
+        if (ink) date.clearShadowLayer() else date.setShadowLayer(8.dp, 0f, 1.dp, 0x33000000)
         c.drawText(d, width / 2f, 22.dp, date)
 
         val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", cal).toString()
@@ -78,8 +79,8 @@ class ClockView(ctx: Context) : View(ctx) {
                 tp.colorFilter = null
                 tp.typeface = Ui.font(if (style == "bold") 700 else 200)
                 tp.style = Paint.Style.FILL
-                tp.color = Color.WHITE
-                tp.setShadowLayer(14.dp, 0f, 2.dp, 0x40000000)
+                tp.color = if (ink) 0xF21C1C1E.toInt() else Color.WHITE
+                if (ink) tp.clearShadowLayer() else tp.setShadowLayer(14.dp, 0f, 2.dp, 0x40000000)
                 c.drawText(time, width / 2f, base, tp)
                 tp.clearShadowLayer()
             }
@@ -99,14 +100,15 @@ class ClockView(ctx: Context) : View(ctx) {
             m.postTranslate(-loc[0].toFloat(), -loc[1].toFloat())
             shader!!.setLocalMatrix(m)
             tp.shader = shader
-            tp.colorFilter = LightingColorFilter(0xFFFFFFFF.toInt(), 0x4A4A4A)
-            tp.setShadowLayer(18.dp, 0f, 4.dp, 0x33000000)
+            // light wallpaper: smoky dark glass digits; dark wallpaper: bright frosted ones
+            tp.colorFilter = if (Backdrop.darkInk) LightingColorFilter(0xFF6E6E72.toInt(), 0) else LightingColorFilter(0xFFFFFFFF.toInt(), 0x4A4A4A)
+            tp.setShadowLayer(18.dp, 0f, 4.dp, if (Backdrop.darkInk) 0x14000000 else 0x33000000)
             c.drawText(time, width / 2f, base, tp)
             tp.clearShadowLayer()
             tp.colorFilter = null
         }
         tp.shader = null
-        tp.color = 0x8CFFFFFF.toInt()
+        tp.color = if (Backdrop.darkInk) 0x8C1C1C1E.toInt() else 0x8CFFFFFF.toInt()
         c.drawText(time, width / 2f, base, tp)
         tp.color = Color.WHITE
         // bright rim: stroke the merged outline (stroking text directly shows the font's inner overlaps)
@@ -118,7 +120,7 @@ class ClockView(ctx: Context) : View(ctx) {
             outline.op(Path(), Path.Op.UNION)
         }
         rim.strokeWidth = 1.4f.dp
-        rim.color = 0xCCFFFFFF.toInt()
+        rim.color = if (Backdrop.darkInk) 0x8CFFFFFF.toInt() else 0xCCFFFFFF.toInt()
         c.drawPath(outline, rim)
     }
 
@@ -161,10 +163,10 @@ class LockWidgets(ctx: Context) : View(ctx) {
                     p.style = Paint.Style.STROKE
                     p.strokeWidth = 4.dp
                     p.strokeCap = Paint.Cap.ROUND
-                    p.color = 0x40FFFFFF
+                    p.color = Theme.text and 0x40FFFFFF
                     val rr = size / 2f - 8.dp
                     c.drawCircle(cx, cy, rr, p)
-                    p.color = if (lvl <= 20) 0xFFFF453A.toInt() else Color.WHITE
+                    p.color = if (lvl <= 20) 0xFFFF453A.toInt() else Theme.text
                     r.set(cx - rr, cy - rr, cx + rr, cy + rr)
                     c.drawArc(r, -90f, 3.6f * lvl, false, p)
                     p.style = Paint.Style.FILL
@@ -172,12 +174,12 @@ class LockWidgets(ctx: Context) : View(ctx) {
                 }
                 "weather" -> {
                     val w = WeatherRepo.current!!
-                    Glyphs.draw(c, Glyphs.weatherGlyph(w.code, w.day), cx, cy - 9.dp, 18.dp, Color.WHITE, 2f)
+                    Glyphs.draw(c, Glyphs.weatherGlyph(w.code, w.day), cx, cy - 9.dp, 18.dp, Theme.text, 2f)
                     label(c, WeatherRepo.unit(w.temp), cx, cy + 17.dp, 15.dp, 600)
                 }
                 "alarm" -> {
                     val a = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock
-                    Glyphs.draw(c, Glyph.ALARM, cx, cy - 9.dp, 18.dp, Color.WHITE, 2f)
+                    Glyphs.draw(c, Glyph.ALARM, cx, cy - 9.dp, 18.dp, Theme.text, 2f)
                     val s = if (a == null) "--" else DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", a.triggerTime).toString()
                     label(c, s, cx, cy + 17.dp, 13.dp, 600)
                 }
@@ -194,7 +196,7 @@ class LockWidgets(ctx: Context) : View(ctx) {
     private fun label(c: Canvas, s: String, x: Float, y: Float, size: Float, w: Int) {
         tp.textSize = size
         tp.typeface = Ui.font(w)
-        tp.color = Color.WHITE
+        tp.color = Theme.text
         c.drawText(s, x, y, tp)
     }
 
@@ -276,7 +278,7 @@ class NotifCard(ctx: Context, private val host: LockActivity) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val e = entry ?: return
         val (fg, fg2, fg3) = colors()
-        val tint = if (Theme.dark) 0x1FFFFFFF else 0x8CFFFFFF.toInt()
+        val tint = Theme.glassTint
         glass.tintColor = tint
         back1.tintColor = tint
         val h = height - stackExtra
@@ -396,7 +398,7 @@ class MediaCard(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val mc = NotificationHub.media ?: return
         val md = mc.metadata ?: return
-        glass.tintColor = if (Theme.dark) 0x1FFFFFFF else 0x8CFFFFFF.toInt()
+        glass.tintColor = Theme.glassTint
         glass.drawRoundRect(c, this, 0f, 0f, width.toFloat(), height.toFloat(), 24.dp)
         val fg = if (Theme.dark) Color.WHITE else Color.BLACK
         val fg2 = if (Theme.dark) 0xB3FFFFFF.toInt() else 0x99000000.toInt()
@@ -480,7 +482,7 @@ class RoundButton(ctx: Context, private val glyph: Glyph) : View(ctx) {
             p.color = Color.WHITE
             c.drawCircle(width / 2f, height / 2f, width / 2f, p)
         } else glass.drawRoundRect(c, this, 0f, 0f, width.toFloat(), height.toFloat(), width / 2f)
-        Glyphs.draw(c, glyph, width / 2f, height / 2f, width * 0.44f, if (on) Color.BLACK else Color.WHITE, 2f)
+        Glyphs.draw(c, glyph, width / 2f, height / 2f, width * 0.44f, if (on) Color.BLACK else Theme.text, 2f)
         c.restore()
     }
 

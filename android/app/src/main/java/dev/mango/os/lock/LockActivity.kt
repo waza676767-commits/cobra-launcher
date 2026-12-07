@@ -73,7 +73,7 @@ class LockActivity : Activity() {
         window.setDecorFitsSystemWindows(false)
         Theme.update(this)
         preview = intent.getBooleanExtra(EXTRA_PREVIEW, false)
-        if (IconFactory.size == 0) IconFactory.configure(60.dpi, Prefs.iconStyle, Prefs.tintColor)
+        if (IconFactory.size == 0) IconFactory.configure(60.dpi, IconFactory.styleFor(Prefs.iconStyle), Prefs.tintColor)
 
         root = LockRoot(this)
         content = object : ViewGroup(this) {
@@ -337,7 +337,8 @@ class LockActivity : Activity() {
         override fun onDraw(c: Canvas) {
             dst.set(0, 0, width, height)
             val b = Backdrop.full
-            if (b == null) c.drawColor(Color.BLACK) else c.drawBitmap(b, null, dst, p)
+            if (dev.mango.os.gfx.GlassPainter.recorder != null) Unit // debug snapshot: composited later
+            else if (b == null) c.drawColor(Color.BLACK) else c.drawBitmap(b, null, dst, p)
             c.drawColor(0x1F000000)
         }
     }
@@ -347,6 +348,7 @@ class LockActivity : Activity() {
         override fun onDraw(c: Canvas) {
             tp.textSize = 14.dp
             tp.typeface = Ui.font(500)
+            tp.color = if (Backdrop.darkInk) 0xB31C1C1E.toInt() else 0xB3FFFFFF.toInt()
             val secureLocked = !preview && km.isKeyguardLocked && km.isKeyguardSecure
             c.drawText(if (secureLocked && Prefs.lockFastUnlock) "Use fingerprint or swipe up" else "Swipe up to open", width / 2f, height / 2f + 5.dp, tp)
         }
@@ -366,7 +368,7 @@ class LockActivity : Activity() {
         private var lockOpen = false
         val wall = LockWallpaper(ctx)
         val glyphView = object : View(ctx) {
-            override fun onDraw(c: Canvas) = Glyphs.draw(c, if (lockOpen) Glyph.LOCK_OPEN else Glyph.LOCK, width / 2f, height / 2f, 20.dp, Color.WHITE, 2.2f)
+            override fun onDraw(c: Canvas) = Glyphs.draw(c, if (lockOpen) Glyph.LOCK_OPEN else Glyph.LOCK, width / 2f, height / 2f, 20.dp, if (Backdrop.darkInk) 0xFF1C1C1E.toInt() else Color.WHITE, 2.2f)
         }
 
         init {

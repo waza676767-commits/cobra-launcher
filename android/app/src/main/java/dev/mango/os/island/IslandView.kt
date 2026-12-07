@@ -135,7 +135,8 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
 
     // ------------------------------------------------------------------ state
 
-    private val side get() = baseH * 1.35f
+    // each side grows by a little more than its height, as on iPhone; any wider covers One UI's notification icons
+    private val side get() = baseH * 1.12f
     private val compactW get() = baseW + 2 * side
     private val expandedW get() = min(screenW - 20.dp, 430.dp)
 

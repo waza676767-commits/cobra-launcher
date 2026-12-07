@@ -384,7 +384,7 @@ class HomeActivity : Activity() {
 
     fun updateGeometry(w: Int, h: Int) {
         if (!geo.compute(w, h, insets.top, insets.bottom, insets.left, insets.right)) return
-        if (IconFactory.configure(geo.iconSize, Prefs.iconStyle, Prefs.tintColor)) {
+        if (IconFactory.configure(geo.iconSize, IconFactory.styleFor(Prefs.iconStyle), Prefs.tintColor)) {
             forEachItemView { (it as? Editable)?.refreshContent() }
             IconFactory.preload(layout.appKeys())
         }

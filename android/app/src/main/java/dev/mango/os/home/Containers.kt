@@ -483,7 +483,8 @@ class PagePill(val home: HomeActivity) : View(home), HasGlass {
         }
         if (showSearch && d < 1f) {
             val a = 1f - d
-            val col = if (Theme.dark || Backdrop.topLuminance < 0.6f) 0xFFFFFFFF.toInt() else 0xFF1C1C1E.toInt()
+            // sits on the pill's glass, which is dark in Dark mode and frosted white in Light mode
+            val col = Theme.text
             text.color = col
             text.alpha = (230 * a).toInt()
             val tw = text.measureText(label)
@@ -495,7 +496,7 @@ class PagePill(val home: HomeActivity) : View(home), HasGlass {
             val sx = width / 2f - (count - 1) * gap / 2f
             for (i in 0 until count) {
                 val near = (1f - abs(position - i)).coerceIn(0f, 1f)
-                dot.color = 0xFFFFFFFF.toInt()
+                dot.color = if (Backdrop.lightBehindLabels) 0xFF1C1C1E.toInt() else 0xFFFFFFFF.toInt()
                 dot.alpha = ((0.35f + 0.65f * near) * 255 * d).toInt()
                 c.drawCircle(sx + i * gap, h / 2f, dotR, dot)
             }

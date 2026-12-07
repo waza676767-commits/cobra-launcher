@@ -30,12 +30,22 @@ object Backdrop {
         private set
     var blurred: Bitmap? = null
         private set
-    /** Lighter blur (1/5 scale) for Liquid Glass, which is clearer than the old frosted panels. */
+    /** Medium blur (1/5 scale): glass that carries a lot of text (notifications, menus). */
     var frost: Bitmap? = null
+        private set
+    /** Barely blurred (1/2 scale): Liquid Glass, which bends what's behind it rather than hiding it. */
+    var soft: Bitmap? = null
         private set
     /** 0 = dark, 1 = bright: average brightness of the top of the wallpaper (status bar icons). */
     var topLuminance = 0f
         private set
+    /** 0 = dark, 1 = bright: average brightness of the middle of the wallpaper (icon labels). */
+    var luminance = 0f
+        private set
+    /** Text drawn straight on the wallpaper's top (lock screen clock) should be dark. */
+    val darkInk get() = topLuminance > 0.6f
+    /** Light mode over a light wallpaper: labels go dark instead of white. */
+    val lightBehindLabels get() = !dev.mango.os.core.Theme.dark && luminance > 0.62f
     var screenW = 1080
         private set
     var screenH = 2340
@@ -58,7 +68,8 @@ object Backdrop {
 
     fun ensure(ctx: Context) {
         val app = ctx.applicationContext
-        val id = Prefs.wallpaper
+        // "Liquid" is two pictures: Obsidian in Dark mode, Pearl in Light mode
+        val id = WallpaperArt.resolve(Prefs.wallpaper)
         val (w, h) = screenSize(app)
         val want = "$id@${w}x$h"
         if (want == requested) return
@@ -68,13 +79,17 @@ object Backdrop {
             val bmp = try { load(app, id, w, h) } catch (t: Throwable) { null } ?: return@execute
             val blur = makeBlur(bmp)
             val fr = makeFrost(bmp)
+            val so = makeSoft(bmp)
             val lum = topLum(blur)
+            val mid = midLum(blur)
             main.post {
                 if (requested == want) {
                     full = bmp
                     blurred = blur
                     frost = fr
+                    soft = so
                     topLuminance = lum
+                    luminance = mid
                     loadedId = id
                     checkSystem(app)
                     listeners.forEach { it() }
@@ -111,6 +126,12 @@ object Backdrop {
         return Blur.blur(small, 5)
     }
 
+    fun makeSoft(src: Bitmap): Bitmap {
+        val bw = max(8, src.width / 2)
+        val bh = max(8, src.height / 2)
+        return Blur.blur(Bitmap.createScaledBitmap(src, bw, bh, true), 2)
+    }
+
     fun makeFrost(src: Bitmap): Bitmap {
         val bw = max(8, src.width / 5)
         val bh = max(8, src.height / 5)
@@ -119,6 +140,17 @@ object Backdrop {
         p.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.25f) })
         Canvas(small).drawBitmap(Bitmap.createScaledBitmap(src, max(16, src.width / 2), max(16, src.height / 2), true), null, Rect(0, 0, bw, bh), p)
         return Blur.blur(small, 3)
+    }
+
+    private fun midLum(b: Bitmap): Float {
+        var sum = 0f
+        var n = 0
+        for (y in b.height / 7 until b.height * 6 / 7 step 2) for (x in 0 until b.width step 2) {
+            val c = b.getPixel(x, y)
+            sum += (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
+            n++
+        }
+        return if (n == 0) 0f else sum / n
     }
 
     private fun topLum(b: Bitmap): Float {
@@ -233,10 +265,11 @@ object Backdrop {
 
     /** Small preview for the wallpaper picker. */
     fun thumbnail(id: String, w: Int, h: Int, done: (Bitmap) -> Unit) {
-        thumbs[id]?.let { return done(it) }
+        val spec = WallpaperArt.find(id)
+        thumbs[spec.id]?.let { return done(it) }
         exec.execute {
-            val b = WallpaperArt.render(WallpaperArt.find(id), w, h)
-            main.post { thumbs[id] = b; done(b) }
+            val b = WallpaperArt.render(spec, w, h)
+            main.post { thumbs[spec.id] = b; done(b) }
         }
     }
 }

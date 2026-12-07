@@ -20,6 +20,7 @@ import dev.mango.os.data.AppItem
 import dev.mango.os.data.AppRepository
 import dev.mango.os.data.FolderItem
 import dev.mango.os.data.Item
+import dev.mango.os.gfx.Backdrop
 import dev.mango.os.gfx.GlassPainter
 import dev.mango.os.gfx.Glyph
 import dev.mango.os.gfx.Glyphs
@@ -203,8 +204,6 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
     open fun drawIcon(c: Canvas, l: Float, t: Float, s: Float) {
         if (IconFactory.isClear || icon == null) {
             Squircle.into(path, l, t, s)
-            // light mode: slightly smoky glass so the white glyph stays readable
-            glass.tintColor = if (!Theme.dark && IconFactory.isClear) 0x24000000 else 0
             glass.drawPath(c, this, path, l, t, s, s)
         }
         icon?.let {
@@ -216,8 +215,9 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
     private fun drawLabel(c: Canvas, iconBottom: Float) {
         val g = home.geo
         labelPaint.textSize = g.labelSize
-        if (onPanel) {
-            labelPaint.color = Theme.text
+        if (onPanel || Backdrop.lightBehindLabels) {
+            // on a panel, or Light mode over a light wallpaper: dark text reads, white wouldn't
+            labelPaint.color = if (onPanel) Theme.text else 0xFF1C1C1E.toInt()
             labelPaint.clearShadowLayer()
         } else {
             labelPaint.color = Color.WHITE

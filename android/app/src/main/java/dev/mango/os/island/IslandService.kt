@@ -85,6 +85,7 @@ class IslandService : AccessibilityService(), IslandView.Host {
         IslandHub.appLabel = { pkg -> AppRepository.forPackage(pkg)?.label }
         IslandHub.wantExpand = { id -> island?.expand(id) }
         IslandHub.wantCompact = { id -> island?.let { if (it.expandedLive == id) it.collapse() } }
+        IslandHub.isOpen = { id -> island?.expandedLive == id }
         IslandHub.listen(hubListener)
         NotificationHub.listenMedia(mediaListener)
         IslandHub.onMedia(NotificationHub.media)
@@ -104,6 +105,7 @@ class IslandService : AccessibilityService(), IslandView.Host {
         Prefs.unlisten(prefsListener)
         IslandHub.wantExpand = null
         IslandHub.wantCompact = null
+        IslandHub.isOpen = null
         instance = null
         notifyRunning()
         super.onDestroy()
@@ -399,6 +401,9 @@ class IslandService : AccessibilityService(), IslandView.Host {
                         )
                     }
                     "demo" -> demo()
+                    // fake player for testing the paused-song rule: --es state play|pause
+                    "music" -> IslandHub.applyMedia("debug", "Midnight City", "M83", null, i.getStringExtra("state") != "pause",
+                        243_000L, 61_000L, android.os.SystemClock.elapsedRealtime(), 1f, null)
                     "edit" -> startEdit()
                     "alert" -> IslandHub.post(Alert(AlertKind.valueOf(i.getStringExtra("k") ?: "SILENT"), i.getStringExtra("t") ?: "Test", i.getStringExtra("x") ?: "", level = 64, icon = IslandHub.icon(packageName)))
                     "live" -> {

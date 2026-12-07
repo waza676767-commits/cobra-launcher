@@ -87,7 +87,7 @@ object Theme {
     val separator: Int get() = if (dark) 0x30FFFFFF else 0x24000000
 
     /** Colour laid over the blurred wallpaper inside glass. */
-    val glassTint: Int get() = if (dark) 0x26FFFFFF else 0x66FFFFFF
+    val glassTint: Int get() = if (dark) 0x47101014 else 0x8CF6F6F8.toInt()
     /** Used instead of glass when "Reduce Transparency" is on. */
     val solidPanel: Int get() = if (dark) 0xFF2C2C2E.toInt() else 0xFFF2F2F7.toInt()
     /** Grouped rows in Settings / sheets. */

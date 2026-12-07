@@ -27,6 +27,23 @@ A newer APK only installs over the old one if both are signed with the same key.
 add the secrets `MANGO_KEYSTORE_B64` (`base64 -w0 mango.jks`) and `MANGO_KEY_PASSWORD`. Without them,
 the workflow signs with a temporary debug key, and you'd have to uninstall before installing that build.
 
+## What's new in 1.5
+
+- **Monochrome Liquid Glass.** Glass is now mostly colourless: smoky dark glass in Dark mode, frosted
+  white glass in Light mode. The wallpaper only tints it a little. The rim is a thin hairline that
+  catches light at the top-left. The lower edge sits slightly in shadow, so panels look thick.
+- **Liquid wallpaper** (new default): Obsidian in Dark mode and Pearl in Light mode, switching by
+  itself. Both are soft monochrome glass pebbles lit from the top-left. If you were on the old blue
+  Lagoon default, 1.5 switches you to Liquid once. Pick anything else in Settings › Wallpaper.
+- **Light mode, properly.** Settings › Appearance › Light (or Automatic). Clear icons get graphite
+  glyphs on frosted glass, labels and page dots turn dark over a light wallpaper, and the lock
+  screen clock, date and widgets turn dark when the wallpaper behind them is light.
+- **Dynamic Island fixes.** A paused song leaves the island a few seconds after you pause it, as on
+  iPhone (it stays while you have it open). Before, it could stay for good. A session that's already
+  paused never appears there at all. The compact pill is narrower, so it covers fewer of One UI's
+  notification icons.
+- New installs start with Clear icons.
+
 ## What's new in 1.4
 
 - **Fewer permissions.** Mango asks for only two: Internet (weather) and Set wallpaper. Location,

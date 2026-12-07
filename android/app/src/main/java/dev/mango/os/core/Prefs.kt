@@ -21,6 +21,12 @@ object Prefs {
         sp = ctx.getSharedPreferences("mango", Context.MODE_PRIVATE)
         usage = ctx.getSharedPreferences("mango_usage", Context.MODE_PRIVATE)
         sp.registerOnSharedPreferenceChangeListener(relay)
+        // 1.5: the old blue default gives way to the monochrome Liquid wallpaper (once; pick any other after)
+        if (!sp.getBoolean("look15", false)) {
+            val e = sp.edit().putBoolean("look15", true)
+            if (sp.getString("wallpaper", null) == "lagoon") e.putString("wallpaper", "liquid")
+            e.apply()
+        }
     }
 
     fun listen(l: (String) -> Unit) { listeners.add(l) }
@@ -28,8 +34,8 @@ object Prefs {
 
     // Look
     var appearance by str("appearance", "dark")          // dark | light | auto
-    var wallpaper by str("wallpaper", "lagoon")           // built-in id, or custom:<stamp>
-    var iconStyle by str("iconStyle", "colorful")         // colorful | dark | clear | tinted
+    var wallpaper by str("wallpaper", "liquid")           // built-in id ("liquid" follows Dark/Light), or custom:<stamp>
+    var iconStyle by str("iconStyle", "clear")            // colorful | dark | clear | tinted
     var tintColor by int("tintColor", 0xFF64D2FF.toInt())
     var uiScale by float("uiScale", 1f)
     var iconScale by float("iconScale", 1f)

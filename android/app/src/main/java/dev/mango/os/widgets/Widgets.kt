@@ -300,22 +300,14 @@ class BatteryWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int 
 
 @SuppressLint("ViewConstructor")
 class WeatherWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int = 2) : GlassWidget(home, item, sx, sy) {
-    private val sky = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    override fun drawBackground(c: Canvas) {
-        super.drawBackground(c)
-        val wx = WeatherRepo.current
-        val day = wx?.day ?: true
-        sky.color = if (day) 0x4D3A86F0 else 0x5C0E1D45
-        r.set(0f, 0f, width.toFloat(), height.toFloat())
-        c.drawRoundRect(r, radius, radius, sky)
-    }
 
     override fun drawContent(c: Canvas, w: Float, h: Float) {
         val wx = WeatherRepo.current
         val pad = 16 * u
-        val white = Color.WHITE
-        val soft = 0xD9FFFFFF.toInt()
+        // ink follows the glass: white on smoky Dark glass, near-black on milky Light glass
+        val white = Theme.text
+        val soft = if (Theme.dark) 0xD9FFFFFF.toInt() else 0xD91C1C1E.toInt()
         if (wx == null) {
             Glyphs.draw(c, Glyph.CLOUD_SUN, pad + 14 * u, pad + 16 * u, 30 * u, white, 2f)
             val msg = when {

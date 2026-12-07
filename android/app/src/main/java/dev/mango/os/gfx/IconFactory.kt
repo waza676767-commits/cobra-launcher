@@ -64,7 +64,10 @@ object IconFactory {
         waiting.clear()
     }
 
-    val isClear get() = style == "clear"
+    val isClear get() = style.startsWith("clear")
+
+    /** Clear icons get dark glyphs in Light mode (white ones on frosted white glass would be hard to read). */
+    fun styleFor(style: String) = if (style == "clear" && !dev.mango.os.core.Theme.dark) "clear-light" else style
 
     fun peek(key: String): Bitmap? = cache.get(key)
 
@@ -141,15 +144,16 @@ object IconFactory {
                 darkBackground(c, s)
                 glyph(c, d, s, o, tint, keepShade = true)
             }
-            "clear" -> {
-                // white glyph with a soft shadow so it reads on light and dark glass
+            "clear", "clear-light" -> {
+                // monochrome glyph: white with a soft shadow on dark glass, graphite on light glass
+                val light = style == "clear-light"
                 val g = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-                glyph(Canvas(g), d, s, o, Color.WHITE, keepShade = false)
+                glyph(Canvas(g), d, s, o, if (light) 0xFF3A3A40.toInt() else 0xF2FFFFFF.toInt(), keepShade = false)
                 val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = android.graphics.BlurMaskFilter(s * 0.035f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
                 val off = IntArray(2)
                 val shadow = g.extractAlpha(sp, off)
                 sp.maskFilter = null
-                sp.color = 0x59000000
+                sp.color = if (light) 0x1A000000 else 0x4D000000
                 c.drawBitmap(shadow, off[0].toFloat(), off[1] + s * 0.015f, sp)
                 c.drawBitmap(g, 0f, 0f, null)
                 shadow.recycle(); g.recycle()
@@ -168,7 +172,7 @@ object IconFactory {
         p.shader = BitmapShader(content, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         val path = Squircle.path(s.toFloat())
         oc.drawPath(path, p)
-        if (style != "clear") gloss(oc, path, s)
+        if (!style.startsWith("clear")) gloss(oc, path, s)
         content.recycle()
         return out
     }
