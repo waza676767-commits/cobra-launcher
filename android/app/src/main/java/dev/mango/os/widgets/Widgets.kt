@@ -31,6 +31,7 @@ import dev.mango.os.data.Item
 import dev.mango.os.data.WeatherRepo
 import dev.mango.os.data.WidgetItem
 import dev.mango.os.gfx.GlassPainter
+import dev.mango.os.gfx.LiquidPress
 import dev.mango.os.gfx.Glyph
 import dev.mango.os.gfx.Glyphs
 import dev.mango.os.home.Editable
@@ -65,9 +66,10 @@ abstract class GlassWidget(val home: HomeActivity, final override val item: Widg
     var interactive = true
     override var editMode = false
         set(v) { field = v; invalidate() }
-    private var pressV = 0f
-    private val press = Spring(1000f, 0.75f, 0.002f).apply { onUpdate = { pressV = it; invalidate() } }
-    private val touch = ItemTouch(this, home) { d -> press.animateTo(if (d) 1f else 0f) }
+    private val liquid = LiquidPress(this, swell = -0.035f, lens = false)
+    private var touchX = 0f
+    private var touchY = 0f
+    private val touch = ItemTouch(this, home) { d -> if (d) liquid.down(touchX, touchY) else liquid.up() }
 
     val sx get() = item?.sx ?: pSx
     val sy get() = item?.sy ?: pSy
@@ -80,9 +82,10 @@ abstract class GlassWidget(val home: HomeActivity, final override val item: Widg
     override fun refreshContent() = invalidate()
 
     override fun onDraw(c: Canvas) {
-        val sc = 1f - 0.035f * pressV
+        val sc = liquid.scale
         c.save()
         c.scale(sc, sc, width / 2f, height / 2f)
+        liquid.applyTo(glass)
         drawBackground(c)
         drawContent(c, width.toFloat(), height.toFloat())
         c.restore()
@@ -118,6 +121,8 @@ abstract class GlassWidget(val home: HomeActivity, final override val item: Widg
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         if (!interactive) return false
+        touchX = ev.x; touchY = ev.y
+        if (ev.actionMasked == MotionEvent.ACTION_MOVE && liquid.pressed) liquid.move(ev.x, ev.y)
         return touch.handle(ev) { x, y ->
             if (editMode) {
                 if (item != null && hypot(x - 7.dp, y - 7.dp) < 26.dp) home.onRemoveTapped(this)

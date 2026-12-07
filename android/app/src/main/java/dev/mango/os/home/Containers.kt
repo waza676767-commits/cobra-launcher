@@ -1,9 +1,11 @@
 package dev.mango.os.home
 
+import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.RectF
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import dev.mango.os.core.Spring
@@ -17,6 +19,7 @@ import dev.mango.os.data.Placement
 import dev.mango.os.data.WidgetItem
 import dev.mango.os.gfx.Backdrop
 import dev.mango.os.gfx.GlassPainter
+import dev.mango.os.gfx.LiquidPress
 import dev.mango.os.gfx.Glyph
 import dev.mango.os.gfx.Glyphs
 import kotlin.math.abs
@@ -453,6 +456,7 @@ class PagePill(val home: HomeActivity) : View(home), HasGlass {
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hide = Runnable { if (!home.workspace.touching) spring.animateTo(0f) }
     private val pill = RectF()
+    private val liquid = LiquidPress(this, swell = 0.12f)
 
     init {
         setOnClickListener { if (home.searchPillOn && !home.editMode) home.search.open() }
@@ -478,7 +482,11 @@ class PagePill(val home: HomeActivity) : View(home), HasGlass {
         val w = if (showSearch) searchW + (dotsW - searchW) * d else dotsW
         val l = (width - w) / 2f
         pill.set(l, 0f, l + w, h)
+        val sc = liquid.scale
+        c.save()
+        c.scale(sc, sc, width / 2f, h / 2f)
         if (showSearch && !(Backdrop.blurred == null && !Theme.reduceTransparency)) {
+            liquid.applyTo(glass)
             glass.drawRoundRect(c, this, pill.left, pill.top, pill.right, pill.bottom, h / 2f)
         }
         if (showSearch && d < 1f) {
@@ -501,5 +509,16 @@ class PagePill(val home: HomeActivity) : View(home), HasGlass {
                 c.drawCircle(sx + i * gap, h / 2f, dotR, dot)
             }
         }
+        c.restore()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (home.searchPillOn && !home.editMode) when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (pill.contains(ev.x, ev.y)) liquid.down(ev.x, ev.y)
+            MotionEvent.ACTION_MOVE -> if (liquid.pressed) liquid.move(ev.x, ev.y)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (liquid.pressed) liquid.up()
+        }
+        return super.onTouchEvent(ev)
     }
 }

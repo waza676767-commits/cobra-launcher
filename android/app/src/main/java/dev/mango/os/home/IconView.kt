@@ -22,6 +22,7 @@ import dev.mango.os.data.FolderItem
 import dev.mango.os.data.Item
 import dev.mango.os.gfx.Backdrop
 import dev.mango.os.gfx.GlassPainter
+import dev.mango.os.gfx.LiquidPress
 import dev.mango.os.gfx.Glyph
 import dev.mango.os.gfx.Glyphs
 import dev.mango.os.gfx.IconFactory
@@ -132,9 +133,11 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
     private var shownFor: CharSequence? = null
     private var shownWidth = 0
 
-    private var pressV = 0f
-    private val press = Spring(1100f, 0.72f, 0.002f).apply { onUpdate = { pressV = it; invalidate() } }
-    private val touch = ItemTouch(this, home) { down -> press.animateTo(if (down) 1f else 0f) }
+    // pressed icons sink a little, light up under the finger and wobble back when released
+    private val liquid = LiquidPress(this, swell = -0.08f, lens = false)
+    private var touchX = 0f
+    private var touchY = 0f
+    private val touch = ItemTouch(this, home) { down -> if (down) liquid.down(touchX, touchY) else liquid.up() }
 
     fun bindApp(app: AppItem) {
         item = app
@@ -186,12 +189,15 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
             glass.drawPath(c, this, path, l - grow, t - grow, s + grow * 2, s + grow * 2)
             glass.alpha = 1f
         }
-        val sc = 1f - 0.08f * pressV
+        val sc = liquid.scale
+        val pressV = liquid.amount.coerceIn(0f, 1f)
         c.save()
         c.scale(sc, sc, l + s / 2f, t + s / 2f)
+        liquid.applyTo(glass)
         drawIcon(c, l, t, s)
-        if (pressV > 0.01f) {
-            shade.color = Color.argb((70 * pressV).toInt(), 0, 0, 0)
+        // glass icons light up where they're touched; picture icons darken like on iOS
+        if (pressV > 0.01f && !(IconFactory.isClear && icon != null)) {
+            shade.color = Color.argb((64 * pressV).toInt(), 0, 0, 0)
             Squircle.into(path, l, t, s)
             c.drawPath(path, shade)
         }
@@ -265,7 +271,13 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
         return hypot(x - (iconLeft() + r * 0.25f), y - (iconTop() + r * 0.25f)) < r * 1.9f
     }
 
-    override fun onTouchEvent(ev: MotionEvent): Boolean = touch.handle(ev) { x, y ->
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        touchX = ev.x; touchY = ev.y
+        if (ev.actionMasked == MotionEvent.ACTION_MOVE && liquid.pressed) liquid.move(ev.x, ev.y)
+        return handleTouch(ev)
+    }
+
+    private fun handleTouch(ev: MotionEvent): Boolean = touch.handle(ev) { x, y ->
         if (editMode) {
             if (canRemove && minusHit(x, y)) home.onRemoveTapped(this)
             else if (item is FolderItem) home.onItemClick(this)

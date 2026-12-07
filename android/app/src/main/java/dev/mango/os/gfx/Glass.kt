@@ -58,6 +58,8 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
     var tintColor = 0
     /** 0..1: how strongly the bevel bends what's behind it. */
     var refraction = 1f
+    /** 0..1: turns the surface into a magnifying lens (pressed controls). */
+    var magnify = 0f
 
     // finger light, in view coordinates
     private var touchX = 0f
@@ -103,8 +105,8 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
                 s.setFloatUniform("radius", r)
                 s.setFloatUniform("bezel", bezel)
                 s.setFloatUniform("height", bezel * (if (lens) 1.8f else 2.2f) * refraction)
-                s.setFloatUniform("zoom", if (lens) 1.18f else 1f)
-                s.setFloatUniform("disperse", if (lens) 0.3f else 0.2f)
+                s.setFloatUniform("zoom", if (lens) 1.18f else 1f + 0.14f * magnify)
+                s.setFloatUniform("disperse", if (lens) 0.3f else 0.2f + 0.1f * magnify)
                 s.setFloatUniform("sat", when (kind) { Kind.LENS -> 1f; Kind.THICK -> if (Theme.dark) 0.8f else 0.9f; else -> if (Theme.dark) 1.05f else 1.1f })
                 s.setFloatUniform("tint", Color.red(tc) / 255f, Color.green(tc) / 255f, Color.blue(tc) / 255f, Color.alpha(tc) / 255f)
                 s.setFloatUniform("glow", if (Theme.dark) 0.12f else 0.16f)
@@ -170,14 +172,15 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
         val rec = recorder ?: return false
         // punch the shape out of whatever is under it, so the script can slide its glass in there
         if (path != null) c.drawPath(path, clear) else { rect.set(l, t, l + w, t + h); c.drawRoundRect(rect, radius, radius, clear) }
-        v.getLocationInWindow(loc)
-        val sx = loc[0] + dx + l
-        val sy = loc[1] + dy + t
+        // a software canvas carries every parent's offset and scale: map straight to screen pixels
+        @Suppress("DEPRECATION") val mx = c.matrix
+        val pt = floatArrayOf(l, t, l + w, t + h, touchX - dx, touchY - dy)
+        mx.mapPoints(pt)
         val tc = if (tintColor != 0) tintColor else tintFor(kind, true)
         rec.add(
-            "{\"kind\":\"$kind\",\"l\":$sx,\"t\":$sy,\"w\":$w,\"h\":$h,\"r\":$radius,\"alpha\":$alpha," +
+            "{\"kind\":\"$kind\",\"l\":${pt[0]},\"t\":${pt[1]},\"w\":${pt[2] - pt[0]},\"h\":${pt[3] - pt[1]},\"r\":${mx.mapRadius(radius)},\"alpha\":$alpha," +
                 "\"tint\":$tc,\"overlay\":$overlay,\"rim\":$rimStrength,\"refraction\":$refraction," +
-                "\"touch\":[${loc[0] + touchX},${loc[1] + touchY},$touchAmount]}"
+                "\"touch\":[${pt[4]},${pt[5]},$touchAmount],\"magnify\":$magnify}"
         )
         return true
     }

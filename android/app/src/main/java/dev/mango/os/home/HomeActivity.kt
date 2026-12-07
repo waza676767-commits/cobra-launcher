@@ -246,9 +246,17 @@ class HomeActivity : Activity() {
             dirty = false
             rebuildAll()
         }
-        if (returning && !Theme.reduceMotion) {
-            content.scaleX = 1.05f; content.scaleY = 1.05f; content.alpha = 0.85f
-            content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Ui.ms(260)).setInterpolator(Ui.easeOut).withLayer().start()
+        val unlocked = unlockEntrance
+        unlockEntrance = false
+        if (unlocked && !Theme.reduceMotion) {
+            entrance()
+        } else if ((returning || launchPivot != null) && !Theme.reduceMotion) {
+            // back from an app: the home screen settles out of the icon that opened it
+            val pv = launchPivot
+            content.pivotX = pv?.x ?: (content.width / 2f)
+            content.pivotY = pv?.y ?: (content.height / 2f)
+            if (content.scaleX < 1.01f) { content.scaleX = 1.1f; content.scaleY = 1.1f; content.alpha = 0.5f }
+            content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Ui.ms(520)).setInterpolator(Ui.springySoft).withLayer().start()
             if (dev.mango.os.core.MotionBlur.enabled) {
                 // zoom blur that clears as the icons settle
                 val a = android.animation.ValueAnimator.ofFloat(1f, 0f)
@@ -263,6 +271,66 @@ class HomeActivity : Activity() {
         }
         returning = false
         wasStopped = false
+        launchPivot = null
+    }
+
+    /** Opening an app: the home screen zooms towards the icon while the app grows out of it. */
+    private var launchPivot: android.graphics.PointF? = null
+
+    private fun zoomTowards(from: View, area: RectF?) {
+        if (Theme.reduceMotion || !content.isAttachedToWindow) return
+        val a = IntArray(2)
+        val b = IntArray(2)
+        from.getLocationInWindow(a)
+        content.getLocationInWindow(b)
+        val px = a[0] - b[0] + (area?.centerX() ?: (from.width / 2f))
+        val py = a[1] - b[1] + (area?.centerY() ?: (from.height / 2f))
+        launchPivot = android.graphics.PointF(px, py)
+        content.animate().cancel()
+        content.pivotX = px
+        content.pivotY = py
+        content.animate().scaleX(1.1f).scaleY(1.1f).alpha(0.5f).setDuration(Ui.ms(340)).setInterpolator(Ui.easeOut).withLayer().start()
+        // if nothing actually opened (we're still in front), come back
+        root.postDelayed({
+            if (resumed && launchPivot != null) {
+                launchPivot = null
+                content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Ui.ms(420)).setInterpolator(Ui.springySoft).withLayer().start()
+            }
+        }, 1500)
+    }
+
+    /**
+     * After unlocking: icons and widgets fly in from slightly outside and land with a soft bounce,
+     * the ones nearest the middle first, like a ripple.
+     */
+    private fun entrance() {
+        val views = ArrayList<View>()
+        workspace.currentPage?.let { p -> for (i in 0 until p.childCount) views.add(p.getChildAt(i)) }
+        views.add(pill)
+        views.add(dock)
+        val cx = content.width / 2f
+        val cy = content.height * 0.45f
+        val maxD = kotlin.math.hypot(cx, content.height * 0.55f).coerceAtLeast(1f)
+        val loc = IntArray(2)
+        val cl = IntArray(2)
+        content.getLocationInWindow(cl)
+        for (v in views) {
+            if (v.width == 0) continue
+            v.getLocationInWindow(loc)
+            val vx = loc[0] - cl[0] + v.width / 2f - cx
+            val vy = loc[1] - cl[1] + v.height / 2f - cy
+            val d = kotlin.math.hypot(vx, vy) / maxD
+            v.animate().cancel()
+            v.translationX = vx * 0.22f
+            v.translationY = vy * 0.22f
+            v.scaleX = 1.18f; v.scaleY = 1.18f
+            v.alpha = 0f
+            v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
+                .setStartDelay(Ui.ms((d * 110).toLong())).setDuration(Ui.ms(560)).setInterpolator(Ui.springy)
+                .withEndAction { v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f }
+                .start()
+        }
+        content.scaleX = 1f; content.scaleY = 1f; content.alpha = 1f
     }
 
     override fun onPause() {
@@ -637,7 +705,9 @@ class HomeActivity : Activity() {
 
     fun launchApp(key: String, from: View?, part: RectF? = null) {
         val area = part ?: (from as? IconView)?.let { RectF(it.iconLeft(), it.iconTop(), it.iconLeft() + it.iconSize, it.iconTop() + it.iconSize) }
-        if (AppRepository.launch(this, key, from, area) && search.isOpen) root.postDelayed({ search.close() }, 300)
+        val ok = AppRepository.launch(this, key, from, area)
+        if (ok && from != null && !search.isOpen && !folder.isOpen) zoomTowards(from, area)
+        if (ok && search.isOpen) root.postDelayed({ search.close() }, 300)
     }
 
     fun onItemClick(v: View) {
@@ -1157,6 +1227,8 @@ class HomeActivity : Activity() {
     }
 
     companion object {
+        /** Set by the lock screen when it unlocks, so the icons fly in. */
+        @JvmStatic var unlockEntrance = false
         const val EXTRA_ACTION = "mango.action"
         const val MATHY_URL = "https://github.com/waza676767-commits/cobra-launcher/raw/claude/samsung-a56-custom-os-at7kcn/android/apk/Mathy.apk"
         private const val REQ_BIND = 51

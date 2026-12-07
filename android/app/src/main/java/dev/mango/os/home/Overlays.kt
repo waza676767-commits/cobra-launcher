@@ -38,6 +38,7 @@ import dev.mango.os.data.AppRepository
 import dev.mango.os.data.FolderItem
 import dev.mango.os.data.Item
 import dev.mango.os.gfx.GlassPainter
+import dev.mango.os.gfx.LiquidPress
 import dev.mango.os.gfx.Glyph
 import dev.mango.os.gfx.Glyphs
 import kotlin.math.abs
@@ -806,8 +807,7 @@ class PopupMenu(private val home: HomeActivity) : FrameLayout(home) {
 class PillButton(ctx: Context, private val label: String?, private val glyph: Glyph?, private val bold: Boolean = false) : View(ctx), HasGlass {
     private val glass = GlassPainter()
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private var press = 0f
-    private val spring = Spring(900f, 0.8f, 0.002f).apply { onUpdate = { press = it; invalidate() } }
+    private val liquid = LiquidPress(this, swell = 0.1f)
 
     fun preferredWidth(): Int {
         if (label == null) return 40.dpi
@@ -817,10 +817,10 @@ class PillButton(ctx: Context, private val label: String?, private val glyph: Gl
     }
 
     override fun onDraw(c: Canvas) {
-        val sc = 1f - 0.06f * press
+        val sc = liquid.scale
         c.save()
         c.scale(sc, sc, width / 2f, height / 2f)
-        glass.overlay = if (press > 0.05f) Color.argb((40 * press).toInt(), 255, 255, 255) else 0
+        liquid.applyTo(glass)
         glass.drawRoundRect(c, this, 0f, 0f, width.toFloat(), height.toFloat(), height / 2f)
         val col = if (Theme.dark) Color.WHITE else 0xFF1C1C1E.toInt()
         if (label != null) {
@@ -836,9 +836,10 @@ class PillButton(ctx: Context, private val label: String?, private val glyph: Gl
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> spring.animateTo(1f)
-            MotionEvent.ACTION_UP -> { spring.animateTo(0f); if (ev.x in 0f..width.toFloat() && ev.y in 0f..height.toFloat()) performClick() }
-            MotionEvent.ACTION_CANCEL -> spring.animateTo(0f)
+            MotionEvent.ACTION_DOWN -> liquid.down(ev.x, ev.y)
+            MotionEvent.ACTION_MOVE -> liquid.move(ev.x, ev.y)
+            MotionEvent.ACTION_UP -> { liquid.up(); if (ev.x in 0f..width.toFloat() && ev.y in 0f..height.toFloat()) performClick() }
+            MotionEvent.ACTION_CANCEL -> liquid.up()
         }
         return true
     }

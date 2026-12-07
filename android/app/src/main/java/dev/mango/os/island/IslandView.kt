@@ -21,7 +21,11 @@ import dev.mango.os.core.dp
 import dev.mango.os.gfx.Glyph
 import dev.mango.os.gfx.Glyphs
 import dev.mango.os.gfx.Squircle
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -62,6 +66,15 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
     private var alert: Alert? = null
     private var expandedId: String? = null
     private var hiddenByApp = false
+    // content is laid out at its own resting size and revealed by the moving shape, never squeezed
+    private var targetW = 0f
+    private var targetH = 0f
+    private var prevW = 0f
+    private var prevH = 0f
+    private val inRect = RectF()
+    private val outRect = RectF()
+    /** The bubble that's merging back into the island (drawn until it's gone). */
+    private var lastSecondary: Live? = null
 
     // what was shown before (faded out while the new content fades in)
     private var prevMode = Mode.HIDDEN
@@ -169,12 +182,14 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         val identityChanged = newMode != mode || focus?.id != primary?.id || newAlert !== alert
         if (identityChanged) {
             prevMode = mode; prevLive = primary; prevAlert = alert
+            prevW = targetW.takeIf { it > 0f } ?: w; prevH = targetH.takeIf { it > 0f } ?: h
             contentS.snapTo(0f)
             contentS.animateTo(1f)
             if (mode != Mode.HIDDEN && newMode != Mode.HIDDEN) Ui.tick(this)
         }
         mode = newMode
         primary = focus
+        if (secondary != null) lastSecondary = secondary
         secondary = if (newMode == Mode.COMPACT) newSecondary else null
         alert = newAlert
         val (tw, th) = when (newMode) {
@@ -185,8 +200,15 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             Mode.MESSAGE -> expandedW to (if (newAlert?.actions.isNullOrEmpty()) 92.dp else 132.dp)
             Mode.EXPANDED -> expandedW to expandedH(focus)
         }
+        targetW = tw; targetH = th
         // grow the window first so nothing gets clipped while the shape springs out
         host.islandBoundsChanged(rectFor(max(tw, w), max(th, h)), bubbleRect(), neededHeight(max(th, h)))
+        // opening blooms out with a little overshoot; closing tucks back in more calmly
+        val growing = th > h + 1f || tw > w + 1f
+        wS.dampingRatio = if (growing) 0.68f else 0.8f
+        hS.dampingRatio = if (growing) 0.72f else 0.84f
+        wS.stiffness = if (growing) 400f else 520f
+        hS.stiffness = if (growing) 400f else 520f
         if (w == 0f) { wS.snapTo(tw); hS.snapTo(th) } else { wS.setValue(w); hS.setValue(h); wS.animateTo(tw); hS.animateTo(th) }
         bubbleS.animateTo(if (secondary != null) 1f else 0f)
         visibility = if (newMode == Mode.HIDDEN && w <= baseW * 0.61f) INVISIBLE else VISIBLE
@@ -250,20 +272,99 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         c.clipPath(clip)
         val outA = (1f - content * 2.2f).coerceIn(0f, 1f)
         val inA = ((content - 0.3f) / 0.7f).coerceIn(0f, 1f)
-        if (outA > 0f) drawContent(c, shape, prevMode, prevLive, prevAlert, outA, interactive = false)
-        if (inA > 0f) drawContent(c, shape, mode, primary, alert, inA, interactive = true)
+        // the old content swells away while the new one grows into place
+        if (outA > 0f) {
+            c.save()
+            val so = 1f + 0.07f * (1f - outA)
+            sized(outRect, prevW, prevH)
+            c.scale(so, so, shape.centerX(), shape.centerY())
+            drawContent(c, outRect, prevMode, prevLive, prevAlert, outA, interactive = false)
+            c.restore()
+        }
+        if (inA > 0f) {
+            c.save()
+            val si = 0.9f + 0.1f * inA
+            sized(inRect, targetW, targetH)
+            if (si < 0.999f) c.scale(si, si, shape.centerX(), shape.centerY())
+            drawContent(c, inRect, mode, primary, alert, inA, interactive = true)
+            c.restore()
+        }
         c.restore()
-        // detached circle for a second activity
-        if (bubble > 0.02f && secondary != null) {
-            val d = baseH * bubble
-            val bx = bubbleLeft(w) + baseH / 2f
-            val by = top + baseH / 2f
-            c.drawCircle(bx, by, d / 2f, black)
-            r.set(bx - d * 0.3f, by - d * 0.3f, bx + d * 0.3f, by + d * 0.3f)
-            drawLeading(c, r, secondary!!, bubble)
+        // a second activity buds off the island like a drop of ink, then sits beside it
+        val second = secondary ?: lastSecondary
+        if (bubble > 0.01f && second != null && h < baseH * 1.3f) {
+            val by = top + h / 2f
+            val ic = centreFor(w)
+            val rightSide = bubbleLeft(w) > ic
+            val cap = if (rightSide) ic + w / 2f - h / 2f else ic - w / 2f + h / 2f
+            val bxEnd = bubbleLeft(w) + baseH / 2f
+            val t = bubble.coerceAtLeast(0f)
+            val bx = cap + (bxEnd - cap) * t
+            val rb = baseH / 2f * (0.55f + 0.45f * t.coerceAtMost(1f))
+            goo(c, cap, by, h / 2f, bx, by, rb)
+            c.drawCircle(bx, by, rb, black)
+            val d = rb * 2f
+            val ba = ((t - 0.35f) / 0.65f).coerceIn(0f, 1f)
+            val art = second.art
+            if (second.kind == Kind.MEDIA) {
+                // round artwork fills the bubble; without art, just the note
+                if (art != null) { r.set(bx - rb * 0.78f, by - rb * 0.78f, bx + rb * 0.78f, by + rb * 0.78f); rounded(c, art, r, r.width() / 2f, (255 * ba).toInt()) }
+                else { r.set(bx - d * 0.24f, by - d * 0.24f, bx + d * 0.24f, by + d * 0.24f); glyph(c, Glyph.NOTE, r, Color.WHITE, ba) }
+            } else {
+                r.set(bx - d * 0.3f, by - d * 0.3f, bx + d * 0.3f, by + d * 0.3f)
+                drawLeading(c, r, second, ba)
+            }
         }
         c.restore()
         scheduleTicks()
+    }
+
+    private val gooPath = Path()
+
+    /** A box of the given resting size, hanging from the island's top like the shape itself. */
+    private fun sized(out: RectF, ww: Float, hh: Float) {
+        if (ww <= 0f || hh <= 0f) { out.set(shape); return }
+        val x = centreFor(ww)
+        out.set(x - ww / 2f, top, x + ww / 2f, top + hh)
+    }
+
+    /**
+     * The neck between the island's end and a bubble leaving it (metaball): thick while they
+     * touch, thinning to nothing as the bubble pulls away.
+     */
+    private fun goo(c: Canvas, x1: Float, y1: Float, r1: Float, x2: Float, y2: Float, r2: Float) {
+        val d = hypot(x2 - x1, y2 - y1)
+        val reach = r1 + r2 + baseH * 0.12f
+        if (d >= reach || d <= abs(r1 - r2) + 0.5f || r1 <= 0f || r2 <= 0f) return
+        val v = if (d < r1 + r2) 0.5f else 0.5f * ((reach - d) / (reach - r1 - r2)).coerceIn(0f, 1f)
+        val u1: Float
+        val u2: Float
+        if (d < r1 + r2) {
+            u1 = acos(((r1 * r1 + d * d - r2 * r2) / (2 * r1 * d)).coerceIn(-1f, 1f))
+            u2 = acos(((r2 * r2 + d * d - r1 * r1) / (2 * r2 * d)).coerceIn(-1f, 1f))
+        } else { u1 = 0f; u2 = 0f }
+        val between = atan2(y2 - y1, x2 - x1)
+        val spread = acos(((r1 - r2) / d).coerceIn(-1f, 1f))
+        val a1 = between + u1 + (spread - u1) * v
+        val a2 = between - u1 - (spread - u1) * v
+        val a3 = between + PI.toFloat() - u2 - (PI.toFloat() - u2 - spread) * v
+        val a4 = between - PI.toFloat() + u2 + (PI.toFloat() - u2 - spread) * v
+        val p1x = x1 + r1 * cos(a1); val p1y = y1 + r1 * sin(a1)
+        val p2x = x1 + r1 * cos(a2); val p2y = y1 + r1 * sin(a2)
+        val p3x = x2 + r2 * cos(a3); val p3y = y2 + r2 * sin(a3)
+        val p4x = x2 + r2 * cos(a4); val p4y = y2 + r2 * sin(a4)
+        val total = r1 + r2
+        val hs = min(v * 2.4f, hypot(p3x - p1x, p3y - p1y) / total) * min(1f, d * 2f / total)
+        val h1 = r1 * hs
+        val h2 = r2 * hs
+        val half = (PI / 2).toFloat()
+        gooPath.reset()
+        gooPath.moveTo(p1x, p1y)
+        gooPath.cubicTo(p1x + h1 * cos(a1 - half), p1y + h1 * sin(a1 - half), p3x + h2 * cos(a3 + half), p3y + h2 * sin(a3 + half), p3x, p3y)
+        gooPath.lineTo(p4x, p4y)
+        gooPath.cubicTo(p4x + h2 * cos(a4 - half), p4y + h2 * sin(a4 - half), p2x + h1 * cos(a2 + half), p2y + h1 * sin(a2 + half), p2x, p2y)
+        gooPath.close()
+        c.drawPath(gooPath, black)
     }
 
     private fun drawContent(c: Canvas, rect: RectF, m: Mode, l: Live?, a: Alert?, alpha: Float, interactive: Boolean) {
@@ -307,7 +408,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         when (l.kind) {
             Kind.MEDIA -> {
                 val art = l.art
-                if (art != null) rounded(c, art, box, box.width() * 0.24f, a) else glyph(c, Glyph.NOTE, box, l.accent, alpha)
+                if (art != null) rounded(c, art, box, box.width() * 0.24f, a) else artTile(c, box, box.width() * 0.24f, alpha)
             }
             Kind.CALL -> glyph(c, Glyph.HANDSET, box, 0xFF30D158.toInt(), alpha)
             Kind.TIMER -> glyph(c, Glyph.TIMER, box, 0xFFFF9F0A.toInt(), alpha)
@@ -332,7 +433,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             Kind.MEDIA -> {
                 val s = 58.dp
                 r.set(rect.left + pad, rect.top + pad, rect.left + pad + s, rect.top + pad + s)
-                l.art?.let { rounded(c, it, r, 12.dp, a) } ?: glyph(c, Glyph.NOTE, r, l.accent, alpha)
+                l.art?.let { rounded(c, it, r, 12.dp, a) } ?: artTile(c, r, 12.dp, alpha)
                 val tx = r.right + 14.dp
                 val artTop = r.top
                 val artBottom = r.bottom
@@ -598,6 +699,15 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         tp.fontFeatureSettings = "tnum"
         val t: CharSequence = if (maxW > 0f) TextUtils.ellipsize(s, tp, maxW, TextUtils.TruncateAt.END) else s
         c.drawText(t, 0, t.length, x, y, tp)
+    }
+
+    /** No cover art: a dark tile with a grey note, as Apple Music shows it. */
+    private fun artTile(c: Canvas, box: RectF, radius: Float, alpha: Float) {
+        p.color = 0xFF2C2C2E.toInt(); p.alpha = (255 * alpha).toInt()
+        c.drawRoundRect(box, radius, radius, p)
+        val k = box.width() * 0.26f
+        val inner = RectF(box.left + k, box.top + k, box.right - k, box.bottom - k)
+        glyph(c, Glyph.NOTE, inner, 0xFF8E8E93.toInt(), alpha)
     }
 
     private fun glyph(c: Canvas, g: Glyph, box: RectF, color: Int, alpha: Float) {

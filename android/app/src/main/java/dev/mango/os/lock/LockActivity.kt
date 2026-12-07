@@ -289,6 +289,7 @@ class LockActivity : Activity() {
         afterUnlock = null
         a?.invoke()
         if (torchOn) setTorch(false)
+        if (a == null && !preview) dev.mango.os.home.HomeActivity.unlockEntrance = true
         finish()
         if (Build.VERSION.SDK_INT >= 34) overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, android.R.anim.fade_out)
         else @Suppress("DEPRECATION") overridePendingTransition(0, android.R.anim.fade_out)

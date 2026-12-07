@@ -23,6 +23,9 @@ object Ui {
     val ease = PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
     val easeOut = PathInterpolator(0.16f, 1f, 0.3f, 1f)
     val easeInOut = PathInterpolator(0.45f, 0f, 0.2f, 1f)
+    /** A spring's step response squeezed into 0..1 (for ViewPropertyAnimator): a soft, slightly bouncy settle. */
+    val springy = SpringInterpolator(0.72f)
+    val springySoft = SpringInterpolator(0.86f)
 
     private val faces = HashMap<Int, Typeface>()
     fun font(weight: Int): Typeface = faces.getOrPut(weight) { Typeface.create(Typeface.DEFAULT, weight, false) }
@@ -37,6 +40,17 @@ object Ui {
 
     /** Duration helper that honours the animation-speed setting. */
     fun ms(base: Long): Long = (base / Theme.animSpeed).toLong().coerceAtLeast(1)
+}
+
+/** Under-damped spring (damping ratio [zeta]) that has settled by t = 1. */
+class SpringInterpolator(private val zeta: Float) : android.animation.TimeInterpolator {
+    private val w0 = 6.9f / zeta
+    private val wd = w0 * kotlin.math.sqrt(1f - zeta * zeta)
+    override fun getInterpolation(t: Float): Float {
+        if (t >= 1f) return 1f
+        val e = kotlin.math.exp(-zeta * w0 * t)
+        return 1f - e * (kotlin.math.cos(wd * t) + zeta * w0 / wd * kotlin.math.sin(wd * t))
+    }
 }
 
 val Number.dp: Float get() = toFloat() * Ui.density * Ui.scale

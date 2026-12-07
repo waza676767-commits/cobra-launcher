@@ -36,6 +36,7 @@ import dev.mango.os.data.NotificationHub
 import dev.mango.os.data.WeatherRepo
 import dev.mango.os.gfx.Backdrop
 import dev.mango.os.gfx.GlassPainter
+import dev.mango.os.gfx.LiquidPress
 import dev.mango.os.gfx.Glyph
 import dev.mango.os.gfx.Glyphs
 import dev.mango.os.gfx.IconFactory
@@ -471,13 +472,13 @@ class RoundButton(ctx: Context, private val glyph: Glyph) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     var on = false
         set(v) { field = v; invalidate() }
-    private var press = 0f
-    private val spring = Spring(700f, 0.7f, 0.002f).apply { onUpdate = { press = it; invalidate() } }
+    private val liquid = LiquidPress(this, swell = 0.16f)
 
     override fun onDraw(c: Canvas) {
-        val s = 1f + 0.12f * press
+        val s = liquid.scale
         c.save()
         c.scale(s, s, width / 2f, height / 2f)
+        liquid.applyTo(glass)
         if (on) {
             p.color = Color.WHITE
             c.drawCircle(width / 2f, height / 2f, width / 2f, p)
@@ -489,9 +490,10 @@ class RoundButton(ctx: Context, private val glyph: Glyph) : View(ctx) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> spring.animateTo(1f)
-            MotionEvent.ACTION_UP -> { spring.animateTo(0f); Ui.thud(this); performClick() }
-            MotionEvent.ACTION_CANCEL -> spring.animateTo(0f)
+            MotionEvent.ACTION_DOWN -> liquid.down(ev.x, ev.y)
+            MotionEvent.ACTION_MOVE -> liquid.move(ev.x, ev.y)
+            MotionEvent.ACTION_UP -> { liquid.up(); Ui.thud(this); performClick() }
+            MotionEvent.ACTION_CANCEL -> liquid.up()
         }
         return true
     }
