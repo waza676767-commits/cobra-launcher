@@ -430,6 +430,7 @@ class LockActivity : Activity() {
             wall.scaleY = s
         }
 
+        private var glyphTop = 0
         private val rClock = Rect()
         private val rWidgets = Rect()
         private val rMedia = Rect()
@@ -442,7 +443,9 @@ class LockActivity : Activity() {
             clock.availW = w
             val top = insets.top
             val ch = clock.preferredHeight()
-            val clockTop = top + 44.dpi
+            // the padlock sits just under the Dynamic Island, like iOS; the date starts below it
+            glyphTop = maxOf(top + 6.dpi, dev.mango.os.island.IslandService.restingBottom + 6.dpi)
+            val clockTop = maxOf(top + 44.dpi, glyphTop + 30.dpi)
             rClock.set(0, clockTop, w, clockTop + ch)
             var y = clockTop + ch + 4.dpi
             val wh = if (Prefs.lockWidgets) 70.dpi else 0
@@ -489,10 +492,7 @@ class LockActivity : Activity() {
             compute(w, h)
             wall.layout(0, 0, w, h)
             content.layout(0, 0, w, h)
-            val top = insets.top
-            // just under the Dynamic Island, like iOS
-            val gTop = maxOf(top + 6.dpi, dev.mango.os.island.IslandService.restingBottom + 6.dpi)
-            glyphView.layout(0, gTop, w, gTop + 28.dpi)
+            glyphView.layout(0, glyphTop, w, glyphTop + 28.dpi)
             fun place(v: View, rc: Rect) = v.layout(rc.left, rc.top, rc.right, rc.bottom)
             place(clock, rClock)
             widgets.visibility = if (Prefs.lockWidgets) View.VISIBLE else View.GONE

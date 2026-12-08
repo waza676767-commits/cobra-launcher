@@ -29,19 +29,31 @@ the workflow signs with a temporary debug key, and you'd have to uninstall befor
 
 ## What's new in 1.5
 
-- **Monochrome Liquid Glass.** Glass is now mostly colourless: smoky dark glass in Dark mode, frosted
-  white glass in Light mode. The wallpaper only tints it a little. The rim is a thin hairline that
-  catches light at the top-left. The lower edge sits slightly in shadow, so panels look thick.
+- **Real Liquid Glass.** Glass is no longer just blurred. Every panel, icon, widget and button is a
+  slab of glass with a rounded bevel that bends the wallpaper behind it, like a lens: things passing
+  under an edge curve and stretch, and sharp edges pick up a faint rainbow fringe. The blur is light,
+  so you see through it. A dark hairline outlines each piece and a bright one catches the light at the
+  top-left and bottom-right. It's a GPU shader (Android 13+); older Android gets plain frosted glass.
+- **Liquid touch.** Press a glass button, the Search pill or a lock screen button and it swells a
+  little, lights up under your finger and turns into a magnifying lens. Let go and it wobbles back
+  like a drop of liquid. App icons and widgets sink a little and glow where you touch them.
+- **New motion.** Opening an app zooms the Home Screen into its icon; coming back settles out of it.
+  After you unlock, icons and widgets fly in from the middle outwards and land with a soft bounce.
 - **Liquid wallpaper** (new default): Obsidian in Dark mode and Pearl in Light mode, switching by
   itself. Both are soft monochrome glass pebbles lit from the top-left. If you were on the old blue
   Lagoon default, 1.5 switches you to Liquid once. Pick anything else in Settings › Wallpaper.
 - **Light mode, properly.** Settings › Appearance › Light (or Automatic). Clear icons get graphite
-  glyphs on frosted glass, labels and page dots turn dark over a light wallpaper, and the lock
-  screen clock, date and widgets turn dark when the wallpaper behind them is light.
-- **Dynamic Island fixes.** A paused song leaves the island a few seconds after you pause it, as on
-  iPhone (it stays while you have it open). Before, it could stay for good. A session that's already
-  paused never appears there at all. The compact pill is narrower, so it covers fewer of One UI's
-  notification icons.
+  glyphs on milky glass, widget text turns dark, labels and page dots turn dark over a light
+  wallpaper, and the lock screen clock, date and widgets turn dark when the wallpaper behind them is
+  light.
+- **Dynamic Island.** A second activity buds off the island like a drop of ink and merges back the
+  same way. Opening it springs out with the content growing into place (no more squeezed layouts
+  mid-animation). Songs without artwork get a grey tile like Apple Music. A paused song leaves the
+  island a few seconds after you pause it (before, it could stay for good), and the compact pill is
+  narrower, so it covers fewer of One UI's notification icons.
+- **Fixes.** The lock screen padlock no longer overlaps the date. Wallpaper previews in Settings were
+  drawn dimmed; album art on the lock screen could turn see-through after a song without artwork;
+  the selection ring around a wallpaper was cut off; "1 steps left".
 - New installs start with Clear icons.
 
 ## What's new in 1.4

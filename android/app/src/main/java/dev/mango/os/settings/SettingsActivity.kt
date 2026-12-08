@@ -342,7 +342,7 @@ class SettingsActivity : Activity() {
         val todo = listOf(!isDefault, !NotificationHub.hasAccess(this), !IslandService.running).count { it }
         if (todo > 0) {
             p.group {
-                add(kit.row("Finish Setting Up", Glyph.HOME, green, subtitle = if (todo == 1 && !isDefault) "Make Mango OS your Home Screen" else "$todo steps left", chevron = true,
+                add(kit.row("Finish Setting Up", Glyph.HOME, green, subtitle = if (todo == 1 && !isDefault) "Make Mango OS your Home Screen" else if (todo == 1) "1 step left" else "$todo steps left", chevron = true,
                     accessory = Badge(this@SettingsActivity, "$todo")) { dev.mango.os.home.WelcomeActivity.open(this@SettingsActivity) }, 60.dpi)
             }
         }
@@ -433,7 +433,11 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun wallpaperName() = if (Prefs.wallpaper.startsWith("custom")) "Photo" else WallpaperArt.find(Prefs.wallpaper).name
+    private fun wallpaperName() = when {
+        Prefs.wallpaper.startsWith("custom") -> "Photo"
+        Prefs.wallpaper == "liquid" -> "Liquid"
+        else -> WallpaperArt.find(Prefs.wallpaper).name
+    }
     private fun styleName(s: String) = mapOf("colorful" to "Colourful", "dark" to "Dark", "clear" to "Clear", "tinted" to "Tinted")[s] ?: s
 
     private fun appearance(): Page {
@@ -446,7 +450,7 @@ class SettingsActivity : Activity() {
                 recreate()
             }
         }
-        p.group(footer = "Glass panels show a blurred copy of your wallpaper. Turn this on for solid panels (a little lighter on battery).") {
+        p.group(footer = "Liquid Glass bends and lightly blurs your wallpaper. Turn this on for solid panels (a little lighter on battery).") {
             toggle("Reduce Transparency", Prefs.reduceTransparency) { Prefs.reduceTransparency = it; Theme.update(this@SettingsActivity); root.invalidate() }
         }
         return p
@@ -472,7 +476,7 @@ class SettingsActivity : Activity() {
         val styles = listOf(
             "colorful" to "Original colours, glossy edge",
             "dark" to "Dark tiles, easier on the eyes at night",
-            "clear" to "Frosted glass with white symbols",
+            "clear" to "Liquid Glass with clean, monochrome symbols",
             "tinted" to "One colour of your choice"
         )
         p.group {
@@ -884,20 +888,25 @@ class SettingsActivity : Activity() {
             val (sw, sh) = Backdrop.screenSize(this@SettingsActivity)
             val tw = sw / 5
             val th = sh / 5
-            for (s in all) Backdrop.thumbnail(s.id, tw, th) { b -> thumbs[s.id] = b; invalidate() }
+            for (s in all) if (s.id != "liquid") Backdrop.thumbnail(s.id, tw, th) { b -> thumbs[s.id] = b; invalidate() }
         }
+
+        // room at the sides for the selection ring, which sits just outside its tile
+        private val pad get() = 5.dp
 
         private fun cell(): Pair<Float, Float> {
             val (sw, sh) = Backdrop.screenSize(this@SettingsActivity)
             val gap = 12.dp
-            val w = (width - gap * (cols - 1)) / cols
+            val w = (width - 2 * pad - gap * (cols - 1)) / cols
             return w to w * sh / sw + 30.dp
         }
+
+        private val split = android.graphics.Path()
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val w = MeasureSpec.getSize(widthMeasureSpec)
             val (sw, sh) = Backdrop.screenSize(this@SettingsActivity)
-            val cw = (w - 12.dp * (cols - 1)) / cols
+            val cw = (w - 2 * pad - 12.dp * (cols - 1)) / cols
             val ch = cw * sh / sw + 30.dp
             val rows = (all.size + cols - 1) / cols
             setMeasuredDimension(w, (rows * (ch + 12.dp)).roundToInt() + 8.dpi)
@@ -908,20 +917,33 @@ class SettingsActivity : Activity() {
         override fun onDraw(c: Canvas) {
             val (cw, ch) = cell()
             val gap = 12.dp
+            fun tile(b: Bitmap) {
+                val sh = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+                val m = android.graphics.Matrix()
+                m.setScale(r.width() / b.width, r.height() / b.height)
+                m.postTranslate(r.left, r.top)
+                sh.setLocalMatrix(m)
+                // opaque: the placeholder below leaves a see-through fill colour on the shared paint
+                p.color = Color.BLACK
+                p.shader = sh
+                c.drawRoundRect(r, 14.dp, 14.dp, p)
+                p.shader = null
+            }
             for ((i, s) in all.withIndex()) {
-                val x = (i % cols) * (cw + gap)
+                val x = pad + (i % cols) * (cw + gap)
                 val y = 8.dp + (i / cols) * (ch + gap)
                 r.set(x, y, x + cw, y + ch - 30.dp)
                 val b = thumbs[s.id]
-                if (b != null) {
-                    val sh = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
-                    val m = android.graphics.Matrix()
-                    m.setScale(r.width() / b.width, r.height() / b.height)
-                    m.postTranslate(r.left, r.top)
-                    sh.setLocalMatrix(m)
-                    p.shader = sh
-                    c.drawRoundRect(r, 14.dp, 14.dp, p)
-                    p.shader = null
+                val dark = thumbs["obsidian"]
+                val light = thumbs["pearl"]
+                if (s.id == "liquid" && dark != null && light != null) {
+                    // Liquid follows Dark / Light mode: show both halves, split on the diagonal
+                    tile(dark)
+                    split.reset()
+                    split.moveTo(r.right, r.top); split.lineTo(r.right, r.bottom); split.lineTo(r.left, r.bottom); split.close()
+                    c.save(); c.clipPath(split); tile(light); c.restore()
+                } else if (b != null) {
+                    tile(b)
                 } else {
                     p.color = Theme.fill
                     c.drawRoundRect(r, 14.dp, 14.dp, p)
@@ -945,7 +967,7 @@ class SettingsActivity : Activity() {
             if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
                 val (cw, ch) = cell()
                 val gap = 12.dp
-                val col = (ev.x / (cw + gap)).toInt()
+                val col = ((ev.x - pad) / (cw + gap)).toInt()
                 val row = ((ev.y - 8.dp) / (ch + gap)).toInt()
                 val i = row * cols + col
                 if (col in 0 until cols && i in all.indices) {

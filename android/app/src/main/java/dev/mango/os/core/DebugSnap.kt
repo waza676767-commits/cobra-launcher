@@ -53,7 +53,10 @@ object DebugSnap {
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             val list = ArrayList<String>()
             dev.mango.os.gfx.GlassPainter.recorder = list
-            try { v.draw(Canvas(b)) } finally { dev.mango.os.gfx.GlassPainter.recorder = null }
+            // the window's own background would hide the wallpaper the script slides in
+            val bg = v.background
+            v.background = null
+            try { v.draw(Canvas(b)) } finally { dev.mango.os.gfx.GlassPainter.recorder = null; v.background = bg }
             File(f, "snap-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             File(f, "snap-$name-glass.json").writeText(
                 "{\"dark\":${Theme.dark},\"density\":${a.resources.displayMetrics.density}," +

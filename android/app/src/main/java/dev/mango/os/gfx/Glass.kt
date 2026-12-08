@@ -14,6 +14,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import android.view.View
+import androidx.annotation.RequiresApi
 import dev.mango.os.core.Theme
 import dev.mango.os.core.dp
 import kotlin.math.min
@@ -94,30 +95,7 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
             m.postTranslate(-loc[0] - dx, -loc[1] - dy)
             bs.setLocalMatrix(m)
             // still pictures (folder backdrops, snapshots) are drawn in software, which can't run shaders
-            val s = if (Build.VERSION.SDK_INT >= 33 && c.isHardwareAccelerated && w > 2f && h > 2f) shader() else null
-            if (s != null) {
-                val r = radius.coerceIn(0f, min(w, h) / 2f)
-                val lens = kind == Kind.LENS
-                val bezel = min(if (lens) 34.dp else 28.dp, min(w, h) * 0.42f)
-                s.setInputShader("bg", bs)
-                s.setFloatUniform("center", l + w / 2f, t + h / 2f)
-                s.setFloatUniform("hsize", w / 2f, h / 2f)
-                s.setFloatUniform("radius", r)
-                s.setFloatUniform("bezel", bezel)
-                s.setFloatUniform("height", bezel * (if (lens) 1.8f else 2.2f) * refraction)
-                s.setFloatUniform("zoom", if (lens) 1.18f else 1f + 0.14f * magnify)
-                s.setFloatUniform("disperse", if (lens) 0.3f else 0.2f + 0.1f * magnify)
-                s.setFloatUniform("sat", when (kind) { Kind.LENS -> 1f; Kind.THICK -> if (Theme.dark) 0.8f else 0.9f; else -> if (Theme.dark) 1.05f else 1.1f })
-                s.setFloatUniform("tint", Color.red(tc) / 255f, Color.green(tc) / 255f, Color.blue(tc) / 255f, Color.alpha(tc) / 255f)
-                s.setFloatUniform("glow", if (Theme.dark) 0.12f else 0.16f)
-                s.setFloatUniform("depth", if (Theme.dark) 0.22f else 0.08f)
-                s.setFloatUniform("rimW", 0.85f.dp.coerceAtLeast(1.5f))
-                s.setFloatUniform("rimBase", (if (Theme.dark) 0.1f else 0.45f) * rimStrength)
-                s.setFloatUniform("rimPeak", (if (Theme.dark) 0.85f else 1f) * rimStrength)
-                s.setFloatUniform("edgeDark", if (lens) 0.45f else if (Theme.dark) 0.35f else 0.12f)
-                s.setFloatUniform("touch", touchX - dx, touchY - dy, touchAmount)
-                s.setFloatUniform("touchR", min(w, h) * 0.75f + 24.dp)
-                fill.shader = s
+            if (Build.VERSION.SDK_INT >= 33 && c.isHardwareAccelerated && w > 2f && h > 2f && applyLive(bs, l, t, w, h, radius, dx, dy, tc)) {
                 live = true
             } else {
                 fill.shader = bs
@@ -134,6 +112,35 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
         rim.alpha = if (live) 0 else (rim.alpha * alpha * rimStrength).toInt().coerceIn(0, 255)
     }
 
+    @RequiresApi(33)
+    private fun applyLive(bs: BitmapShader, l: Float, t: Float, w: Float, h: Float, radius: Float, dx: Float, dy: Float, tc: Int): Boolean {
+        val s = shader() ?: return false
+        val r = radius.coerceIn(0f, min(w, h) / 2f)
+        val lens = kind == Kind.LENS
+        val bezel = min(if (lens) 34.dp else 28.dp, min(w, h) * 0.42f)
+        s.setInputShader("bg", bs)
+        s.setFloatUniform("center", l + w / 2f, t + h / 2f)
+        s.setFloatUniform("hsize", w / 2f, h / 2f)
+        s.setFloatUniform("radius", r)
+        s.setFloatUniform("bezel", bezel)
+        s.setFloatUniform("height", bezel * (if (lens) 1.8f else 2.2f) * refraction)
+        s.setFloatUniform("zoom", if (lens) 1.18f else 1f + 0.14f * magnify)
+        s.setFloatUniform("disperse", if (lens) 0.3f else 0.2f + 0.1f * magnify)
+        s.setFloatUniform("sat", when (kind) { Kind.LENS -> 1f; Kind.THICK -> if (Theme.dark) 0.8f else 0.9f; else -> if (Theme.dark) 1.05f else 1.1f })
+        s.setFloatUniform("tint", Color.red(tc) / 255f, Color.green(tc) / 255f, Color.blue(tc) / 255f, Color.alpha(tc) / 255f)
+        s.setFloatUniform("glow", if (Theme.dark) 0.12f else 0.16f)
+        s.setFloatUniform("depth", if (Theme.dark) 0.22f else 0.08f)
+        s.setFloatUniform("rimW", 0.85f.dp.coerceAtLeast(1.5f))
+        s.setFloatUniform("rimBase", (if (Theme.dark) 0.1f else 0.45f) * rimStrength)
+        s.setFloatUniform("rimPeak", (if (Theme.dark) 0.85f else 1f) * rimStrength)
+        s.setFloatUniform("edgeDark", if (lens) 0.45f else if (Theme.dark) 0.35f else 0.12f)
+        s.setFloatUniform("touch", touchX - dx, touchY - dy, touchAmount)
+        s.setFloatUniform("touchR", min(w, h) * 0.75f + 24.dp)
+        fill.shader = s
+        return true
+    }
+
+    @RequiresApi(33)
     private fun shader(): RuntimeShader? {
         if (glass == null && !broken) glass = try { RuntimeShader(LIQUID) } catch (t: Throwable) { broken = true; error = t.message; null }
         return glass

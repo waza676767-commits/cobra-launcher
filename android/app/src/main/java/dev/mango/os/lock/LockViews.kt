@@ -415,6 +415,7 @@ class MediaCard(ctx: Context) : View(ctx) {
             m.setScale(sc, sc)
             m.postTranslate(pad + (s - art.width * sc) / 2f, pad + (s - art.height * sc) / 2f)
             bs.setLocalMatrix(m)
+            shader.color = Color.BLACK // opaque again after a song without artwork
             shader.shader = bs
             c.drawRoundRect(r, 12.dp, 12.dp, shader)
         } else {
