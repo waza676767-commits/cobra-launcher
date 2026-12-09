@@ -177,8 +177,8 @@ class MathyActivity : Activity() {
             addView(text("Give any app a new name and a new icon.", 15.dp, pal.text2).apply { setPadding(0, 10.dpi, 0, 0) })
             val mango = Store.mangoInstalled(context)
             addView(text(
-                if (mango) "✓  Mango OS shows your changes on the Home Screen, in folders, the App Library and Search."
-                else "Install Mango OS to see your changes: other home screens can't change app icons.",
+                if (mango) "✓  SONA shows your changes on the Home Screen, in folders, the App Library and Search."
+                else "Install SONA to see your changes: other home screens can't change app icons.",
                 13.5f.dp, if (mango) pal.green else pal.red, 500
             ).apply { setPadding(0, 8.dpi, 0, 14.dpi); setLineSpacing(0f, 1.15f) })
             // search
@@ -493,7 +493,7 @@ class MathyActivity : Activity() {
             }
             nameBox.addView(name)
             body.addView(nameBox)
-            body.addView(footer("Real name: ${app.label}. Search in Mango OS finds the new name."))
+            body.addView(footer("Real name: ${app.label}. Search in SONA finds the new name."))
 
             // quick looks
             header("Quick Looks")
@@ -647,7 +647,7 @@ class MathyActivity : Activity() {
             val meta = JSONObject().put("mode", mode).put("symbol", symbol).put("grad", grad).put("from", appIconFrom)
             Store.save(context, app.key, label, icon, meta)
             icons.remove(app.key)
-            Toast.makeText(context, if (Store.mangoInstalled(context)) "Saved: Mango OS updated" else "Saved", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (Store.mangoInstalled(context)) "Saved: SONA updated" else "Saved", Toast.LENGTH_SHORT).show()
             closeEditor()
         }
     }

@@ -28,7 +28,8 @@ class WallpaperView(private val home: HomeActivity) : View(home) {
         val b = Backdrop.full
         // when the phone's wallpaper is Mango's, Android draws it behind this window (no flash on app close)
         // (debug snapshots leave the picture out and composite it later)
-        if (!Backdrop.systemInSync && dev.mango.os.gfx.GlassPainter.recorder == null) {
+        val snapping = dev.mango.os.gfx.GlassPainter.recorder != null
+        if ((!Backdrop.systemInSync || snapping) && !(snapping && Theme.liquid)) {
             if (b == null) c.drawColor(0xFF05070D.toInt()) else { paint.alpha = 255; c.drawBitmap(b, null, dst, paint) }
         }
         if (blur > 0f) Backdrop.blurred?.let { paint.alpha = (255 * blur).toInt(); c.drawBitmap(it, null, dst, paint) }

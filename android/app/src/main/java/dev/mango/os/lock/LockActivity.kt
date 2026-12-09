@@ -116,6 +116,7 @@ class LockActivity : Activity() {
         snapReceiver = dev.mango.os.core.DebugSnap.attach(this, "lock")
     }
 
+    @SuppressLint("MissingPermission") // see onStop
     override fun onStart() {
         super.onStart()
         NotificationHub.listen(onNotifs)
@@ -145,6 +146,7 @@ class LockActivity : Activity() {
     private val lockedListener = KeyguardManager.KeyguardLockedStateListener { locked -> if (!locked) unlockedBySystem() }
     private var isResumedNow = false
 
+    @SuppressLint("MissingPermission") // privileged on most builds; guarded by try, ACTION_USER_PRESENT covers the rest
     override fun onStop() {
         super.onStop()
         NotificationHub.unlisten(onNotifs)
@@ -338,7 +340,7 @@ class LockActivity : Activity() {
         override fun onDraw(c: Canvas) {
             dst.set(0, 0, width, height)
             val b = Backdrop.full
-            if (dev.mango.os.gfx.GlassPainter.recorder != null) Unit // debug snapshot: composited later
+            if (dev.mango.os.gfx.GlassPainter.recorder != null && Theme.liquid) Unit // debug snapshot: composited later
             else if (b == null) c.drawColor(Color.BLACK) else c.drawBitmap(b, null, dst, p)
             c.drawColor(0x1F000000)
         }

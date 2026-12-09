@@ -70,7 +70,11 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
 
     fun touchAt(x: Float, y: Float) { touchX = x; touchY = y }
 
-    private fun backdrop(): Bitmap? = when (kind) {
+    private fun backdrop(): Bitmap? = if (!Theme.liquid) when (kind) {
+        // frosted: a proper blur, like iOS materials and HarmonyOS cards
+        Kind.LENS, Kind.REGULAR -> Backdrop.frost ?: Backdrop.blurred
+        Kind.THICK -> Backdrop.blurred ?: Backdrop.frost
+    } else when (kind) {
         Kind.LENS -> Backdrop.full ?: Backdrop.soft
         Kind.REGULAR -> Backdrop.soft ?: Backdrop.frost
         Kind.THICK -> Backdrop.frost ?: Backdrop.blurred
@@ -95,11 +99,11 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
             m.postTranslate(-loc[0] - dx, -loc[1] - dy)
             bs.setLocalMatrix(m)
             // still pictures (folder backdrops, snapshots) are drawn in software, which can't run shaders
-            if (Build.VERSION.SDK_INT >= 33 && c.isHardwareAccelerated && w > 2f && h > 2f && applyLive(bs, l, t, w, h, radius, dx, dy, tc)) {
+            if (Theme.liquid && Build.VERSION.SDK_INT >= 33 && c.isHardwareAccelerated && w > 2f && h > 2f && applyLive(bs, l, t, w, h, radius, dx, dy, tc)) {
                 live = true
             } else {
                 fill.shader = bs
-                fill.colorFilter = if (kind == Kind.LENS) null else if (Theme.dark) desatDark else desatLight
+                fill.colorFilter = if (kind == Kind.LENS || !Theme.liquid) null else if (Theme.dark) desatDark else desatLight
             }
         }
         fill.alpha = (255 * alpha).toInt()
@@ -108,7 +112,7 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
         tint.alpha = (tint.alpha * alpha).toInt()
         rim.shader = null
         rim.strokeWidth = 0.75f.dp.coerceAtLeast(1.5f)
-        rim.color = if (Theme.dark) 0x29FFFFFF else 0x99FFFFFF.toInt()
+        rim.color = if (!Theme.liquid) (if (Theme.dark) 0x1CFFFFFF else 0x8CFFFFFF.toInt()) else if (Theme.dark) 0x29FFFFFF else 0x99FFFFFF.toInt()
         rim.alpha = if (live) 0 else (rim.alpha * alpha * rimStrength).toInt().coerceIn(0, 255)
     }
 
@@ -177,6 +181,8 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
     /** Debug snapshots: note where this surface is on screen instead of drawing it. */
     private fun record(c: Canvas, v: View, path: Path?, l: Float, t: Float, w: Float, h: Float, radius: Float, dx: Float, dy: Float): Boolean {
         val rec = recorder ?: return false
+        // only the refracting material needs the desktop compositor; frosted glass draws fine in software
+        if (!Theme.liquid) return false
         // punch the shape out of whatever is under it, so the script can slide its glass in there
         if (path != null) c.drawPath(path, clear) else { rect.set(l, t, l + w, t + h); c.drawRoundRect(rect, radius, radius, clear) }
         // a software canvas carries every parent's offset and scale: map straight to screen pixels
@@ -206,7 +212,12 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
         private val desatLight = desat(0.6f)
 
         /** Mostly colourless: smoky in Dark mode, milky in Light mode; the lens is nearly clear. */
-        fun tintFor(kind: Kind, live: Boolean): Int = when (kind) {
+        fun tintFor(kind: Kind, live: Boolean): Int = if (!Theme.liquid) when (kind) {
+            // frosted: enough body that text on it always reads, still clearly glass
+            Kind.LENS -> if (Theme.dark) 0x29FFFFFF else 0x40FFFFFF
+            Kind.THICK -> if (Theme.dark) 0x99161618.toInt() else 0xB3FAFAFC.toInt()
+            Kind.REGULAR -> if (Theme.dark) 0x5C1C1C1F else 0x8CFFFFFF.toInt()
+        } else when (kind) {
             Kind.LENS -> if (Theme.dark) 0x0FFFFFFF else 0x14FFFFFF
             Kind.THICK -> if (Theme.dark) 0x6B141418 else 0xA6F4F4F7.toInt()
             // the shader keeps it see-through; the plain fallback needs more body to read as glass

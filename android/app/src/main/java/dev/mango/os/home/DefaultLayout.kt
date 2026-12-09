@@ -27,6 +27,20 @@ object DefaultLayout {
         "com.android.vending", "com.android.settings"
     )
 
+    /**
+     * 2.0: an untouched 1.x first page (Weather + Calendar at the top) gets the new pair
+     * (Dot Clock + Weather). Anything the user arranged themselves is left alone.
+     */
+    fun upgrade(l: HomeLayout): Boolean {
+        val page = l.pages.firstOrNull() ?: return false
+        val a = page.getOrNull(0) as? WidgetItem ?: return false
+        val b = page.getOrNull(1) as? WidgetItem ?: return false
+        if (a.kind != "weather" || b.kind != "calendar" || a.sx != 2 || a.sy != 2 || b.sx != 2 || b.sy != 2) return false
+        page[0] = WidgetItem(a.id, "dotclock", 2, 2)
+        page[1] = WidgetItem(b.id, "weather", 2, 2)
+        return true
+    }
+
     fun build(ctx: Context, cols: Int, rows: Int): HomeLayout {
         val l = HomeLayout()
         val pm = ctx.packageManager
@@ -47,8 +61,8 @@ object DefaultLayout {
         val first = preferred.mapNotNull { p -> apps.firstOrNull { it.pkg == p } }.distinct()
         val rest = apps.filter { it !in first }.sortedBy { it.label.lowercase() }
         val page = ArrayList<Item>()
+        page.add(WidgetItem(l.newId(), "dotclock", 2, 2))
         page.add(WidgetItem(l.newId(), "weather", 2, 2))
-        page.add(WidgetItem(l.newId(), "calendar", 2, 2))
         (first + rest).forEach { page.add(AppItem(l.newId(), it.key)) }
         l.pages.add(page)
         l.reflow(cols, rows, dropEmpty = true)

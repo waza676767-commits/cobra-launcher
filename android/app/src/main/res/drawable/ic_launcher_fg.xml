@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The SONA "S": frosted white glass with a soft shadow layer behind it -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="@string/mango_path">
+    <group android:translateX="-2.2" android:translateY="1.2">
+        <path android:pathData="M31.12,56.95L65.56,31.06L65.56,45.16L59.89,49.55L59.89,42.50L48.34,51.17L76.88,51.17L42.56,76.94L42.56,62.73L48.22,58.45L48.22,65.62L59.78,56.95Z" android:fillColor="#FF6E6E73" android:fillAlpha="0.55" />
+    </group>
+    <path android:pathData="M31.12,56.95L65.56,31.06L65.56,45.16L59.89,49.55L59.89,42.50L48.34,51.17L76.88,51.17L42.56,76.94L42.56,62.73L48.22,58.45L48.22,65.62L59.78,56.95Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="40" android:startY="24"
-                android:endX="66" android:endY="84">
-                <item android:offset="0" android:color="#FF2A2A2C" />
-                <item android:offset="1" android:color="#FF0A0A0B" />
+            <gradient android:type="linear" android:startX="36" android:startY="30"
+                android:endX="72" android:endY="78">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="0.55" android:color="#FFE4E4E6" />
+                <item android:offset="1" android:color="#FFA8A8AC" />
             </gradient>
         </aapt:attr>
     </path>

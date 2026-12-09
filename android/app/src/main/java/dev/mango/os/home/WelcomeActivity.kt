@@ -118,23 +118,23 @@ class WelcomeActivity : Activity() {
 
         list.addView(object : View(this) {
             override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), 84.dpi)
-            override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyph.MANGO, width / 2f, height / 2f, 72.dp, 0xFFFFB63A.toInt(), 2f)
+            override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyph.LOGO, width / 2f, height / 2f, 72.dp, Color.WHITE, 2f)
         })
-        list.addView(kit.text(if (all) "You're All Set" else "Welcome to Mango OS", 32.dp, Color.WHITE, 700).apply {
+        list.addView(kit.text(if (all) "You're All Set" else "Welcome to SONA", 32.dp, Color.WHITE, 700).apply {
             gravity = Gravity.CENTER; setPadding(24.dpi, 14.dpi, 24.dpi, 10.dpi)
         })
         list.addView(kit.text(
-            if (all) "Everything is turned on. Enjoy Mango OS."
-            else "Three quick steps so everything works. Each one is optional, and you can change it later in Mango Settings.",
+            if (all) "Everything is turned on. Enjoy SONA."
+            else "Three quick steps so everything works. Each one is optional, and you can change it later in SONA Control.",
             15.dp, 0xD9FFFFFF.toInt()
         ).apply { gravity = Gravity.CENTER; setPadding(36.dpi, 0, 36.dpi, 22.dpi); setLineSpacing(0f, 1.2f) })
 
         val g = Group(kit, kit.groupBox())
-        g.add(kit.row("Home Screen", Glyph.HOME, 0xFF5856D6.toInt(), subtitle = "Use Mango instead of One UI Home. You can switch back anytime.",
+        g.add(kit.row("Home Screen", Glyph.HOME, 0xFF5856D6.toInt(), subtitle = "Use SONA instead of One UI Home. You can switch back anytime.",
             accessory = action(home, "Set") { HomeSwitch.makeDefault(this) }), 60.dpi)
         g.add(kit.row("Notifications", Glyph.BELL, 0xFFFF453A.toInt(), subtitle = "Lock screen, icon badges, music, and calls and messages in the Dynamic Island.",
             accessory = action(notif, "Allow") { triedNotif = true; NotificationHub.requestAccess(this) }), 60.dpi)
-        g.add(kit.row("Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), subtitle = "Calls, music, timers and alerts around the camera. Mango can't read your screen.",
+        g.add(kit.row("Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), subtitle = "Calls, music, timers and alerts around the camera. SONA can't read your screen.",
             accessory = action(island, "Turn On") { triedIsland = true; IslandService.openSettings(this) }), 60.dpi)
         list.addView(g.box, margins())
 
@@ -172,7 +172,7 @@ class WelcomeActivity : Activity() {
         list.addView(done, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 54.dpi).apply {
             leftMargin = 24.dpi; rightMargin = 24.dpi; topMargin = 30.dpi
         })
-        if (!all) list.addView(kit.text("You can finish this later in Mango Settings.", 13.dp, 0x99FFFFFF.toInt()).apply {
+        if (!all) list.addView(kit.text("You can finish this later in SONA Control.", 13.dp, 0x99FFFFFF.toInt()).apply {
             gravity = Gravity.CENTER; setPadding(24.dpi, 12.dpi, 24.dpi, 0)
         })
     }

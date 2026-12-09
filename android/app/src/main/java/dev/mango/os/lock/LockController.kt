@@ -45,7 +45,7 @@ object LockController {
                     .putExtra(LockActivity.EXTRA_PREVIEW, preview)
             )
         } catch (e: Exception) {
-            android.util.Log.w("Mango", "lock screen start failed", e)
+            android.util.Log.w("SONA", "lock screen start failed", e)
         }
     }
 }

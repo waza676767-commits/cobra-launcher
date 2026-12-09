@@ -1,25 +1,26 @@
-# Mango OS: an iOS-style Home Screen + Lock Screen for the Galaxy A56
+# SONA: a clean Home Screen, Lock Screen and Dynamic Island for the Galaxy A56
 
-Mango OS is an Android launcher app (an APK) with a "liquid glass" look inspired by iOS. It doesn't
-modify One UI, so you can switch between Mango OS and One UI Home whenever you want.
+SONA is an Android launcher app (an APK). It mixes the calm layout of iOS, the dot-matrix type and
+monochrome look of Nothing OS, and the large widgets and tidy settings of HarmonyOS into one clean
+design. It doesn't modify One UI, so you can switch between SONA and One UI Home whenever you want.
 
 ## Install
 
-1. Download `MangoOS.apk` on the phone:
-   https://github.com/waza676767-commits/cobra-launcher/raw/claude/samsung-a56-custom-os-at7kcn/android/apk/MangoOS.apk
+1. Download `SONA.apk` on the phone:
+   https://github.com/waza676767-commits/cobra-launcher/raw/claude/samsung-a56-custom-os-at7kcn/android/apk/SONA.apk
 2. If Samsung blocks the install, it's **Auto Blocker**: Settings › Security and privacy ›
    Auto Blocker → off, install, then turn it back on. If Google Play Protect asks, tap
    **More details › Install anyway**. Both appear for any APK that isn't from an app store.
-3. Open **Mango OS** from the app drawer. A short setup screen lists three switches: **Home Screen**,
+3. Open **SONA** from the app drawer. A short setup screen lists three switches: **Home Screen**,
    **Notifications** and **Dynamic Island**. Each is optional, and each gets a green tick once it's on.
    If Android says "Restricted setting", the screen shows the four taps that fix it
    (App info › ⋮ › Allow restricted settings). You only do that once.
 
-Updating from 1.3: just install the new APK over it, no need to uninstall.
+**Updating from Mango OS 1.x:** install SONA over it, no need to uninstall. It's the same app
+(same package and signing key), renamed, so your pages, folders and settings stay. After an update
+Android may switch off the Dynamic Island's accessibility switch; turn it back on in setup.
 
-If you had the earlier test version (**Aura**), uninstall it: Mango OS is a separate app.
-
-**Mathy** (optional companion app, blue book icon):
+**Mathy** (optional companion app):
 https://github.com/waza676767-commits/cobra-launcher/raw/claude/samsung-a56-custom-os-at7kcn/android/apk/Mathy.apk
 
 A newer APK only installs over the old one if both are signed with the same key. Keep
@@ -27,67 +28,63 @@ A newer APK only installs over the old one if both are signed with the same key.
 add the secrets `MANGO_KEYSTORE_B64` (`base64 -w0 mango.jks`) and `MANGO_KEY_PASSWORD`. Without them,
 the workflow signs with a temporary debug key, and you'd have to uninstall before installing that build.
 
-## What's new in 1.5
+## What's new in 2.0
 
-- **Real Liquid Glass.** Glass is no longer just blurred. Every panel, icon, widget and button is a
-  slab of glass with a rounded bevel that bends the wallpaper behind it, like a lens: things passing
-  under an edge curve and stretch, and sharp edges pick up a faint rainbow fringe. The blur is light,
-  so you see through it. A dark hairline outlines each piece and a bright one catches the light at the
-  top-left and bottom-right. It's a GPU shader (Android 13+); older Android gets plain frosted glass.
-- **Liquid touch.** Press a glass button, the Search pill or a lock screen button and it swells a
-  little, lights up under your finger and turns into a magnifying lens. Let go and it wobbles back
-  like a drop of liquid. App icons and widgets sink a little and glow where you touch them.
-- **New motion.** Opening an app zooms the Home Screen into its icon; coming back settles out of it.
-  After you unlock, icons and widgets fly in from the middle outwards and land with a soft bounce.
-- **Liquid wallpaper** (new default): Obsidian in Dark mode and Pearl in Light mode, switching by
-  itself. Both are soft monochrome glass pebbles lit from the top-left. If you were on the old blue
-  Lagoon default, 1.5 switches you to Liquid once. Pick anything else in Settings › Wallpaper.
-- **Light mode, properly.** Settings › Appearance › Light (or Automatic). Clear icons get graphite
-  glyphs on milky glass, widget text turns dark, labels and page dots turn dark over a light
-  wallpaper, and the lock screen clock, date and widgets turn dark when the wallpaper behind them is
-  light.
-- **Dynamic Island.** A second activity buds off the island like a drop of ink and merges back the
-  same way. Opening it springs out with the content growing into place (no more squeezed layouts
-  mid-animation). Songs without artwork get a grey tile like Apple Music. A paused song leaves the
-  island a few seconds after you pause it (before, it could stay for good), and the compact pill is
-  narrower, so it covers fewer of One UI's notification icons.
-- **Fixes.** The lock screen padlock no longer overlaps the date. Wallpaper previews in Settings were
-  drawn dimmed; album art on the lock screen could turn see-through after a song without artwork;
-  the selection ring around a wallpaper was cut off; "1 steps left".
-- New installs start with Clear icons.
+- **New name and logo.** Mango OS is now **SONA**, with the lightning-bolt **S** logo. The settings
+  app is **SONA Control**, the island service is **SONA Dynamic Island**.
+- **Four wallpapers included**: **Eclipse** (black glossy curves, the default), **Silk** (white
+  swirl on black), **Prism** (grey glass pills) and **Mist** (foggy forest). The generated ones are
+  still there (Horizon, Dot, Liquid, Obsidian, Pearl…), plus your own photo.
+- **SONA Glass icons** (new default): every app icon becomes a black glass tile with a frosted white
+  symbol, a soft glow and a bevelled rim. Also new: **Mono**. Colourful, Dark, Clear and Tinted are
+  still in Control › App Icons.
+- **A calmer material.** Glass is frosted by default: a soft blur, a light tint and a fine hairline,
+  with no lens or rainbow effects. Control › Appearance › **Material** switches between
+  **Frosted**, **Liquid** (the 1.5 lens glass) and **Solid**. Buttons press in a little and settle,
+  without wobbling.
+- **Accent colour.** Red by default, or orange, yellow, green, teal, blue, purple, pink or graphite.
+  It colours switches, the clock's minutes, the calendar's weekday and the lock screen's colon.
+- **Dot-matrix type.** A new **Dot Clock** widget (hours over minutes, minutes in the accent colour)
+  is on the first page. The lock screen clock, battery and weather numbers use the same dots.
+  Lock screen clock styles: **Dots**, Glass, Bold and Thin.
+- **New widgets.** **Music** (artwork, title, play / pause, a dotted progress bar on the wide size)
+  and a redesigned **Batteries** widget with a ring of dots.
+- **Dynamic Island 2.0**
+  - **Island Hub**: touch and hold the empty island to open a panel with the time, date, a battery
+    ring and five buttons: **Torch**, **Ring / Vibrate**, **Camera**, **Capture** (screenshot)
+    and **Lock**. It closes by itself after 8 seconds.
+  - **Pull down** the empty island to open the notification shade.
+  - **Progress ring**: downloads, music and charging draw a dotted outline around the island that
+    fills as they progress.
+  - **Music**: drag the bar in the expanded island to seek. The artwork's colour glows behind it.
+  - With two activities, **swipe sideways** to swap which one is in front.
+- **Home screen.** The dock is now a single glass pill. Opening an app zooms softly; unlocking
+  brings the icons in with a short, gentle settle. Labels have a stronger shadow so they read on
+  light wallpapers.
+- **Fixes.** Lint is clean. The Quick Settings tile uses the Android 14 call. Snapshot and theme
+  bugs found while testing the new wallpapers.
 
-## What's new in 1.4
-
-- **Fewer permissions.** Mango asks for only two: Internet (weather) and Set wallpaper. Location,
-  "delete apps" and wallpaper-size permissions are gone. Weather finds your city from the phone's
-  time zone instead of GPS, or you pick one.
-- **First-run setup** with a checklist and plain steps for Android's "Restricted setting" block.
-  You never need to turn off antivirus or Play Protect for Mango to work, only Auto Blocker while
-  installing the APK (turn it back on right after).
-- **Liquid Glass.** Glass surfaces now bend the wallpaper at their edges like a lens, with a faint
-  colour split and a thin light rim that's brightest where the edge faces the light. Drawn by a GPU
-  shader, so it costs nothing on the CPU. Text-heavy glass (widgets, notifications, menus) keeps a
-  stronger blur so it stays readable.
-- **No gradients.** Icon sheen, the weather widget's sky, the lock screen clock and the lock screen
-  shading are flat now.
-- **Snappier.** Every spring and fade is about 18% quicker at the default speed.
+Design research: Nothing OS 3 (dot-matrix widgets and monochrome icons,
+https://www.androidauthority.com/nothing-os-3-hands-on-3488739/), HarmonyOS large folders and
+widgets (https://consumer.huawei.com/uk/support/content/en-gb16000464/), and Apple's Live
+Activities and Dynamic Island guidance (https://developer.apple.com/news/?id=mis6swzt).
 
 ## Permissions
 
 | What | Why | How |
 |---|---|---|
 | Internet | Weather | Granted at install |
-| Set wallpaper | Use the Mango wallpaper as the phone's | Granted at install |
+| Set wallpaper | Use the SONA wallpaper as the phone's | Granted at install |
 | Notification Access | Lock screen, badges, music, Dynamic Island calls and messages | Optional switch in setup |
 | Accessibility (Dynamic Island) | Drawing around the camera | Optional switch in setup |
 | Default Home app | Being your Home Screen | Optional, Android's own sheet |
 
-## Switching between Mango OS and One UI Home
+## Switching between SONA and One UI Home
 
-- **Mango Settings → Switch Home Screen** opens Android's default home app list.
+- **SONA Control → Switch Home Screen** opens Android's default home app list.
 - **Quick Settings tile:** pull down the panel, tap ✎ (edit) and drag **Switch Home** in. One tap
   then takes you to the picker.
-- If you're on One UI Home, open **Mango OS** from the drawer to use it without changing anything.
+- If you're on One UI Home, open **SONA** from the drawer to use it without changing anything.
 
 ## What's in it
 
@@ -102,25 +99,25 @@ the workflow signs with a temporary debug key, and you'd have to uninstall befor
 - Long-press empty space to enter edit mode: **+** adds widgets, ⚙ opens settings,
   **Done** finishes.
 - Swipe down anywhere to search apps.
-- Four icon looks: **Colourful**, **Dark**, **Clear** (frosted glass) and **Tinted**.
+- Six icon looks: **SONA Glass**, **Colourful**, **Mono**, **Dark**, **Clear** (frosted glass) and **Tinted**.
 - Notification badges on icons (number or dot).
 
 **Custom icons & names (Mathy)**: open Mathy, pick any app, give it a new name and a new icon:
 a ready-made look (Math, Calculator, Notes, Geometry…), an emoji or letters on a colour, a photo,
-or another app's icon. Mango OS picks it up instantly everywhere: Home Screen, dock, folders,
+or another app's icon. SONA picks it up instantly everywhere: Home Screen, dock, folders,
 App Library, Search (it finds the new name, not the old one) and lock screen notifications.
-Shortcut: long-press an app in Mango OS › **Change Icon & Name**. **Reset to Original** in Mathy
+Shortcut: long-press an app in SONA › **Change Icon & Name**. **Reset to Original** in Mathy
 undoes it. Uninstalling Mathy puts every app back to normal. Android only lets the home screen app
-show custom icons, so the changes appear in Mango OS, not in One UI Home.
+show custom icons, so the changes appear in SONA, not in One UI Home.
 
-**Widgets**: Weather, Clock (analog / digital), Calendar (day / month) and Batteries in small,
-medium and large sizes. You can also add normal Android widgets from any app.
+**Widgets**: Dot Clock, Weather, Music, Clock (analog / digital), Calendar (day / month) and
+Batteries in small, medium and large sizes. You can also add normal Android widgets from any app.
 
-**Lock screen**: a big glass clock with the date, small widgets (battery, weather, alarm, date),
+**Lock screen**: a big clock (dot-matrix, glass, bold or thin) with the date, small widgets (battery, weather, alarm, date),
 your notifications as glass cards (swipe sideways to clear, tap a stack to expand), music
 controls, a flashlight button and a camera button.
 
-**Dynamic Island** (new in 1.3): a black pill around the front camera that morphs like the
+**Dynamic Island**: a black pill around the front camera that morphs like the
 iPhone's, with a bouncy spring.
 - **Live activities**: phone and WhatsApp-style calls (incoming call with Answer / Decline, then a
   call timer), music (artwork, a waveform in the song's colour, progress, play / pause / skip),
@@ -139,15 +136,15 @@ iPhone's, with a bouncy spring.
   (videos, games), except for incoming calls.
 
 Turning it on: Settings › Dynamic Island › **Turn On Dynamic Island** opens Android's Accessibility
-settings. Pick **Mango Dynamic Island** and turn it on. An accessibility service is the only way an
-app is allowed to draw around the camera, above the status bar. Mango's only learns which app is
+settings. Pick **SONA Dynamic Island** and turn it on. An accessibility service is the only way an
+app is allowed to draw around the camera, above the status bar. SONA's only learns which app is
 open. It can't read what's on your screen and sends nothing anywhere. If the switch is greyed out,
 use **App info › ⋮ › Allow restricted settings**, as for notification access. Calls, music, timers
 and messages also need **Notification Access**.
 
-**Settings** (the *Mango Settings* app) slides up as an iOS-style sheet with search:
-appearance (light / dark / automatic), 9 built-in wallpapers or your own photo, icon style and
-size, **GUI Scale** (makes all of Mango OS bigger or smaller), grid, dock, gestures, widgets and
+**Settings** (the *SONA Control* app) slides up as an iOS-style sheet with search:
+appearance (light / dark / automatic, material, accent colour), built-in wallpapers (4 photos and the generated ones) or your own photo, icon style and
+size, **GUI Scale** (makes all of SONA bigger or smaller), grid, dock, gestures, widgets and
 weather location, lock screen options, Dynamic Island, hidden apps, and motion & battery options.
 
 ## Smooth and light on battery
@@ -158,7 +155,7 @@ weather location, lock screen options, Dynamic Island, hidden apps, and motion &
   moving.
 - Folders, menus and search blur the home screen with a single still picture, taken once, instead of
   blurring live on every frame.
-- The Mango wallpaper is also set as the phone's wallpaper (Settings › Wallpaper › Use as Phone
+- The SONA wallpaper is also set as the phone's wallpaper (Settings › Wallpaper › Use as Phone
   Wallpaper). This stops the flash of another wallpaper when you close an app, and Android draws it
   for free.
 - Nothing runs in the background except the Dynamic Island, if you turn it on. It only redraws when
@@ -172,13 +169,13 @@ weather location, lock screen options, Dynamic Island, hidden apps, and motion &
 
 ## Lock screen setup
 
-1. Mango Settings → Lock Screen → turn on **Mango Lock Screen**. Mango OS must be your Home Screen.
+1. SONA Control → Lock Screen → turn on **SONA Lock Screen**. SONA must be your Home Screen.
 2. Allow **Notification Access** so notifications and music show up.
 
-How unlocking works: Mango's lock screen sits on top of One UI's lock. If your phone has a PIN or
+How unlocking works: SONA's lock screen sits on top of One UI's lock. If your phone has a PIN or
 pattern, Android always shows One UI's keypad after you swipe up. No app is allowed to skip it.
-The fast way in is to **touch the fingerprint sensor while Mango's lock screen is showing**: with
-**Open on Fingerprint** on (the default), Mango opens straight away, with no swipe and no One UI
+The fast way in is to **touch the fingerprint sensor while SONA's lock screen is showing**: with
+**Open on Fingerprint** on (the default), SONA opens straight away, with no swipe and no One UI
 screen.
 
 If Android greys out the Notification Access switch ("Restricted setting"), open

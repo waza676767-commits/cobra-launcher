@@ -46,9 +46,11 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         fun editStart()
         fun editMoved(dxPx: Float, dyPx: Float)
         fun editDone()
+        /** Island Hub buttons and gestures: torch, ringer, camera, shot, lock, shade. */
+        fun hub(action: String)
     }
 
-    enum class Mode { HIDDEN, IDLE, COMPACT, EXPANDED, ALERT, MESSAGE, EDIT }
+    enum class Mode { HIDDEN, IDLE, COMPACT, EXPANDED, ALERT, MESSAGE, EDIT, HUB }
 
     // geometry (screen px)
     var cx = 0f
@@ -116,16 +118,28 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
 
     val debugMode get() = "$mode w=${w.toInt()} h=${h.toInt()} primary=${primary?.id} second=${secondary?.id} alert=${alert?.kind}"
 
-    val isExpanded get() = mode == Mode.EXPANDED || mode == Mode.MESSAGE
+    val isExpanded get() = mode == Mode.EXPANDED || mode == Mode.MESSAGE || mode == Mode.HUB
+
+    /** Island Hub (long-press the resting island): time, battery and quick actions. */
+    private var hubOpen = false
+    private val hubTimeout = Runnable { if (hubOpen) collapse() }
+
+    fun openHub() {
+        hubOpen = true
+        removeCallbacks(hubTimeout)
+        postDelayed(hubTimeout, 8000)
+        refresh()
+    }
 
     /** The notification shade came down: fold away an island you opened, but never a ringing call or alarm or a new message. */
     fun collapseForShade() {
+        if (mode == Mode.HUB) { collapse(); return }
         val l = primary ?: return
         if (mode == Mode.EXPANDED && !(l.kind == Kind.CALL && l.incoming) && l.kind != Kind.ALARM) collapse()
     }
 
     /** Whether the island should take touches right now (an idle pill lets them through). */
-    val touchable get() = mode != Mode.HIDDEN && mode != Mode.IDLE
+    val touchable get() = mode != Mode.HIDDEN && (mode != Mode.IDLE || dev.mango.os.core.Prefs.islandHub)
 
     fun setHiddenByApp(hidden: Boolean) {
         if (hidden == hiddenByApp) return
@@ -143,6 +157,8 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
     fun collapse() {
         if (mode == Mode.MESSAGE) IslandHub.dismissAlert()
         expandedId = null
+        hubOpen = false
+        removeCallbacks(hubTimeout)
         refresh()
     }
 
@@ -174,6 +190,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             hiddenByApp && newPrimary?.let { it.kind == Kind.CALL && it.incoming } != true && newAlert == null -> Mode.HIDDEN
             newAlert != null -> if (newAlert.kind == AlertKind.MESSAGE) Mode.MESSAGE else Mode.ALERT
             expandedId != null -> Mode.EXPANDED
+            hubOpen -> Mode.HUB
             newPrimary != null -> Mode.COMPACT
             dev.mango.os.core.Prefs.islandIdle || peek -> Mode.IDLE
             else -> Mode.HIDDEN
@@ -199,6 +216,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             Mode.ALERT -> alertW(newAlert!!) to baseH
             Mode.MESSAGE -> expandedW to (if (newAlert?.actions.isNullOrEmpty()) 92.dp else 132.dp)
             Mode.EXPANDED -> expandedW to expandedH(focus)
+            Mode.HUB -> expandedW to 204.dp
         }
         targetW = tw; targetH = th
         // grow the window first so nothing gets clipped while the shape springs out
@@ -250,8 +268,12 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
 
     // ------------------------------------------------------------------ drawing
 
+    private val seekBar = RectF()
+    private var seekDur = 0L
+
     override fun onDraw(c: Canvas) {
         buttons.clear()
+        seekDur = 0L
         if (w <= 0f) return
         val sc = 1f + 0.035f * press
         c.save()
@@ -290,6 +312,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             c.restore()
         }
         c.restore()
+        if (inA > 0f) drawOutline(c, radius, inA)
         // a second activity buds off the island like a drop of ink, then sits beside it
         val second = secondary ?: lastSecondary
         if (bubble > 0.01f && second != null && h < baseH * 1.3f) {
@@ -373,6 +396,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             Mode.EXPANDED -> if (l != null) drawExpanded(c, rect, l, alpha, interactive)
             Mode.ALERT -> if (a != null) drawAlert(c, rect, a, alpha)
             Mode.MESSAGE -> if (a != null) drawMessage(c, rect, a, alpha, interactive)
+            Mode.HUB -> drawHub(c, rect, alpha, interactive)
             Mode.EDIT -> {
                 text(c, "Drag · tap to finish", rect.centerX(), rect.centerY() + 4.dp, baseH * 0.3f, 600, Color.WHITE, alpha, Paint.Align.CENTER)
             }
@@ -432,6 +456,14 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         when (l.kind) {
             Kind.MEDIA -> {
                 val s = 58.dp
+                // a soft glow in the artwork's colour behind everything
+                p.shader = android.graphics.RadialGradient(
+                    rect.left + pad + s / 2f, rect.top + pad + s / 2f, rect.width() * 0.75f,
+                    intArrayOf(dev.mango.os.core.argb(0.34f * alpha, l.accent), dev.mango.os.core.argb(0.1f * alpha, l.accent), 0),
+                    floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
+                )
+                c.drawRect(rect, p)
+                p.shader = null
                 r.set(rect.left + pad, rect.top + pad, rect.left + pad + s, rect.top + pad + s)
                 l.art?.let { rounded(c, it, r, 12.dp, a) } ?: artTile(c, r, 12.dp, alpha)
                 val tx = r.right + 14.dp
@@ -452,8 +484,12 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
                 r.set(bl, py - 2.5f.dp, br, py + 2.5f.dp); c.drawRoundRect(r, 3.dp, 3.dp, p)
                 if (l.duration > 0) {
                     p.color = Color.WHITE; p.alpha = a
-                    r.set(bl, py - 2.5f.dp, bl + (br - bl) * (pos.toFloat() / l.duration).coerceIn(0f, 1f), py + 2.5f.dp)
+                    val px = bl + (br - bl) * (pos.toFloat() / l.duration).coerceIn(0f, 1f)
+                    r.set(bl, py - 2.5f.dp, px, py + 2.5f.dp)
                     c.drawRoundRect(r, 3.dp, 3.dp, p)
+                    c.drawCircle(px, py, 5.dp, p)
+                    // tap anywhere on the bar to jump there
+                    if (interactive) { seekBar.set(bl - 14.dp, py - 16.dp, br + 14.dp, py + 16.dp); seekDur = l.duration }
                 }
                 // controls
                 val cy = rect.bottom - pad - 18.dp
@@ -619,7 +655,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
                 val t = (content * 1.6f).coerceIn(0f, 1f)
                 glyph(c, if (t > 0.55f) Glyph.LOCK_OPEN else Glyph.LOCK, r, Color.WHITE, alpha)
             }
-            AlertKind.DEMO -> { glyph(c, Glyph.MANGO, r, 0xFFFFB63A.toInt(), alpha); label(Color.WHITE) }
+            AlertKind.DEMO -> { glyph(c, Glyph.LOGO, r, Color.WHITE, alpha); label(Color.WHITE) }
             AlertKind.MESSAGE -> {}
         }
     }
@@ -685,6 +721,113 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             text(c, act.title, br.centerX(), br.centerY() + 5.dp, 14.dp, 600, Color.WHITE, alpha, Paint.Align.CENTER, maxW = bw - 12.dp)
             if (interactive) buttons.add(br to { host.runAction(act) })
         }
+    }
+
+    // ---- Island Hub
+
+    private fun drawHub(c: Canvas, rect: RectF, alpha: Float, interactive: Boolean) {
+        val pad = 20.dp
+        val cal = java.util.Calendar.getInstance()
+        val is24 = android.text.format.DateFormat.is24HourFormat(context)
+        val time = android.text.format.DateFormat.format(if (is24) "HH:mm" else "h:mm", cal).toString()
+        val white = dev.mango.os.core.argb(alpha, Color.WHITE)
+        val pitch = 5.2f.dp
+        dev.mango.os.gfx.DotMatrix.draw(c, time, rect.left + pad, rect.top + pad + 2.dp, pitch, white, 0.82f)
+        val date = android.text.format.DateFormat.format("EEE d MMM", cal).toString().uppercase(java.util.Locale.getDefault())
+        text(c, date, rect.left + pad, rect.top + pad + 7 * pitch + 24.dp, 13.dp, 600, 0x99FFFFFF.toInt(), alpha)
+        // battery as a ring of dots
+        val bm = context.getSystemService(android.os.BatteryManager::class.java)
+        val level = try { bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) } catch (e: Exception) { 0 }
+        val charging = try { bm.isCharging } catch (e: Exception) { false }
+        val ringCol = if (charging) 0xFF30D158.toInt() else if (level <= 20) 0xFFFF453A.toInt() else Color.WHITE
+        val rcx = rect.right - pad - 30.dp
+        val rcy = rect.top + pad + 30.dp
+        dev.mango.os.gfx.DotMatrix.ring(c, rcx, rcy, 27.dp, 30, level / 100f, 2.1f.dp, dev.mango.os.core.argb(alpha, ringCol), dev.mango.os.core.argb(0.22f * alpha, Color.WHITE))
+        text(c, "$level", rcx, rcy + 6.dp, 17.dp, 700, Color.WHITE, alpha, Paint.Align.CENTER)
+        // quick actions
+        val am = context.getSystemService(android.media.AudioManager::class.java)
+        val vibrate = am?.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL
+        val torch = IslandHub.live("torch") != null
+        val acts = listOf(
+            Triple("torch", Glyph.FLASHLIGHT, if (torch) "On" else "Torch"),
+            Triple("ringer", if (vibrate) Glyph.VIBRATE else Glyph.BELL, if (vibrate) "Vibrate" else "Ring"),
+            Triple("camera", Glyph.CAMERA, "Camera"),
+            Triple("shot", Glyph.SCREENSHOT, "Capture"),
+            Triple("lock", Glyph.LOCK, "Lock")
+        )
+        val rad = 23.dp
+        val cy = rect.bottom - pad - 14.dp - rad
+        val step = (rect.width() - 2 * pad) / acts.size
+        for ((i, act) in acts.withIndex()) {
+            val bx = rect.left + pad + step * (i + 0.5f)
+            val on = (act.first == "torch" && torch) || (act.first == "ringer" && vibrate)
+            p.color = if (on) (if (act.first == "torch") 0xFFFFD60A.toInt() else 0xFF5E5CE6.toInt()) else 0xFF2C2C2E.toInt()
+            p.alpha = (255 * alpha).toInt()
+            c.drawCircle(bx, cy, rad, p)
+            r.set(bx - rad * 0.48f, cy - rad * 0.48f, bx + rad * 0.48f, cy + rad * 0.48f)
+            glyph(c, act.second, r, if (on && act.first == "torch") Color.BLACK else Color.WHITE, alpha)
+            text(c, act.third, bx, cy + rad + 15.dp, 11.dp, 600, 0x99FFFFFF.toInt(), alpha, Paint.Align.CENTER)
+            if (interactive) buttons.add(RectF(bx - rad - 4.dp, cy - rad - 4.dp, bx + rad + 4.dp, cy + rad + 4.dp) to {
+                host.hub(act.first)
+                removeCallbacks(hubTimeout); postDelayed(hubTimeout, 8000)
+                postDelayed({ invalidate() }, 300)
+            })
+        }
+    }
+
+    // ---- progress around the edge, Nothing Glyph style: a dotted line that lights up clockwise
+
+    private val outline = Path()
+    private val outlineMeasure = android.graphics.PathMeasure()
+    private val dots = android.graphics.DashPathEffect(floatArrayOf(0.01f, 4.2f.dp), 0f)
+    private val lit = Path()
+
+    private fun drawOutline(c: Canvas, radius: Float, alpha: Float) {
+        if (!dev.mango.os.core.Prefs.islandRing) return
+        val (frac, col) = when {
+            mode == Mode.ALERT && alert?.kind == AlertKind.CHARGING -> (alert!!.level / 100f) to 0xFF30D158.toInt()
+            mode == Mode.COMPACT -> {
+                val l = primary ?: return
+                when {
+                    l.kind == Kind.PROGRESS && l.progressMax > 0 -> (l.progress.toFloat() / l.progressMax) to l.accent
+                    l.kind == Kind.MEDIA && l.duration > 0 -> (l.musicPosition().toFloat() / l.duration) to l.accent
+                    else -> return
+                }
+            }
+            else -> return
+        }
+        // a stadium path starting at the top centre, clockwise, just inside the edge
+        val inset = 1.6f.dp
+        val l = shape.left + inset
+        val t = shape.top + inset
+        val rr = shape.right - inset
+        val b = shape.bottom - inset
+        val rad = (radius - inset).coerceAtLeast(0f)
+        outline.reset()
+        outline.moveTo(shape.centerX(), t)
+        outline.lineTo(rr - rad, t)
+        outline.arcTo(rr - 2 * rad, t, rr, t + 2 * rad, -90f, 90f, false)
+        outline.lineTo(rr, b - rad)
+        outline.arcTo(rr - 2 * rad, b - 2 * rad, rr, b, 0f, 90f, false)
+        outline.lineTo(l + rad, b)
+        outline.arcTo(l, b - 2 * rad, l + 2 * rad, b, 90f, 90f, false)
+        outline.lineTo(l, t + rad)
+        outline.arcTo(l, t, l + 2 * rad, t + 2 * rad, 180f, 90f, false)
+        outline.close()
+        outlineMeasure.setPath(outline, false)
+        val len = outlineMeasure.length
+        p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = 2.2f.dp
+        p.pathEffect = dots
+        p.color = 0x33FFFFFF; p.alpha = (0x33 * alpha).toInt()
+        c.drawPath(outline, p)
+        lit.reset()
+        outlineMeasure.getSegment(0f, len * frac.coerceIn(0f, 1f), lit, true)
+        p.color = col; p.alpha = (255 * alpha).toInt()
+        c.drawPath(lit, p)
+        p.pathEffect = null
+        p.style = Paint.Style.FILL
     }
 
     // ------------------------------------------------------------------ drawing helpers
@@ -823,7 +966,8 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         if (visibility != VISIBLE || mode == Mode.HIDDEN) return
         val ls = listOfNotNull(primary, secondary)
         val anim = ls.any { (it.kind == Kind.MEDIA && it.playing) || it.kind == Kind.RECORDING || (it.kind == Kind.PROGRESS && it.progressMax <= 0) }
-        val clock = ls.any { it.showChrono || it.kind == Kind.TIMER } || (mode == Mode.EXPANDED && primary?.kind == Kind.MEDIA)
+        val clock = ls.any { it.showChrono || it.kind == Kind.TIMER } || (mode == Mode.EXPANDED && primary?.kind == Kind.MEDIA) ||
+            mode == Mode.HUB || (mode == Mode.COMPACT && primary?.kind == Kind.MEDIA && dev.mango.os.core.Prefs.islandRing)
         if (anim && mode != Mode.IDLE) postDelayed(fastTick, 40) else if (clock) postDelayed(secondTick, 1000 - System.currentTimeMillis() % 1000 + 5)
     }
 
@@ -838,6 +982,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
         when (mode) {
             Mode.COMPACT -> primary?.let { longDone = true; Ui.thud(this); expand(it.id) }
             Mode.MESSAGE -> { longDone = true; IslandHub.holdAlert(); Ui.thud(this) }
+            Mode.IDLE -> if (dev.mango.os.core.Prefs.islandHub) { longDone = true; Ui.thud(this); openHub() }
             else -> {}
         }
     }
@@ -851,6 +996,7 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             }
             MotionEvent.ACTION_DOWN -> {
                 downX = x; downY = y; moved = false; longDone = false
+                if (hubOpen) { removeCallbacks(hubTimeout); postDelayed(hubTimeout, 8000) }
                 pressS.animateTo(1f)
                 if (editing) host.editStart() else postDelayed(long, 420)
             }
@@ -870,8 +1016,12 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
                 }
                 if (longDone) { if (mode == Mode.MESSAGE) IslandHub.releaseAlert(5000); return true }
                 if (moved) {
-                    // swipe sideways: tuck the activity away (iOS "minimise")
-                    if (abs(dx) > 30.dp && mode == Mode.COMPACT) primary?.let { IslandHub.snooze(it.id) }
+                    // swipe sideways: with two activities, switch to the other; with one, tuck it away (iOS "minimise")
+                    if (abs(dx) > 30.dp && mode == Mode.COMPACT) {
+                        if (secondary != null) { Ui.tick(this); IslandHub.cycle() } else primary?.let { IslandHub.snooze(it.id) }
+                    }
+                    // the resting island sits where the status bar is: pulling down on it still opens notifications
+                    if (y - downY > 16.dp && mode == Mode.IDLE) host.hub("shade")
                     if (abs(dx) > 30.dp && (mode == Mode.ALERT || mode == Mode.MESSAGE)) IslandHub.dismissAlert()
                     if (y - downY < -24.dp && isExpanded) collapse()
                     // pull down on a compact activity: open it up (like a long press)
@@ -892,11 +1042,18 @@ class IslandView(ctx: Context, private val host: Host) : View(ctx) {
             if (b != null && b.contains(x, y)) { host.open(s, null); return }
         }
         for ((rect, run) in buttons) if (rect.contains(x, y)) { Ui.tick(this); run(); return }
+        if (mode == Mode.EXPANDED && seekDur > 0 && seekBar.contains(x, y)) {
+            val f = ((x - seekBar.left - 14.dp) / (seekBar.width() - 28.dp)).coerceIn(0f, 1f)
+            Ui.tick(this)
+            host.media("seek:" + (f * seekDur).toLong())
+            return
+        }
         when (mode) {
             Mode.COMPACT, Mode.EXPANDED -> { host.open(primary, null); collapse() }
             Mode.MESSAGE -> { host.open(null, alert); IslandHub.dismissAlert() }
             Mode.ALERT -> IslandHub.dismissAlert()
             Mode.IDLE -> { pressS.animateTo(1f); postDelayed({ pressS.animateTo(0f) }, 120) }
+            Mode.HUB -> {}
             else -> {}
         }
     }

@@ -14,8 +14,9 @@ class MangoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
-        dev.mango.os.gfx.Glyphs.mango = try {
-            androidx.core.graphics.PathParser.createPathFromPathData(getString(R.string.mango_path))
+        dev.mango.os.gfx.WallpaperArt.resources = resources
+        dev.mango.os.gfx.Glyphs.logo = try {
+            androidx.core.graphics.PathParser.createPathFromPathData(getString(R.string.logo_path))
         } catch (e: Exception) { null }
         Ui.init(this)
         Theme.update(this)

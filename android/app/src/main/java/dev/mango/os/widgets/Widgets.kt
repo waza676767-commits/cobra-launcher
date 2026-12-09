@@ -30,6 +30,7 @@ import dev.mango.os.core.dp
 import dev.mango.os.data.Item
 import dev.mango.os.data.WeatherRepo
 import dev.mango.os.data.WidgetItem
+import dev.mango.os.gfx.DotMatrix
 import dev.mango.os.gfx.GlassPainter
 import dev.mango.os.gfx.LiquidPress
 import dev.mango.os.gfx.Glyph
@@ -126,9 +127,15 @@ abstract class GlassWidget(val home: HomeActivity, final override val item: Widg
         return touch.handle(ev) { x, y ->
             if (editMode) {
                 if (item != null && hypot(x - 7.dp, y - 7.dp) < 26.dp) home.onRemoveTapped(this)
-            } else onTap()
+            } else onTapAt(x, y)
         }
     }
+
+    open fun onTapAt(x: Float, y: Float) = onTap()
+
+    /** Numbers in the dot-matrix face, top-left at (x, y). */
+    protected fun dots(c: Canvas, s: String, x: Float, y: Float, pitch: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, ghost: Int = 0) =
+        DotMatrix.draw(c, s, x, y, pitch, color, 0.82f, ghost, align)
 }
 
 // ------------------------------------------------------------------------------ Clock
@@ -217,8 +224,10 @@ class CalendarWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int
 
     private fun day(c: Canvas, x: Float, maxW: Float, h: Float, cal: Calendar) {
         val weekday = DateFormat.format("EEEE", cal).toString().uppercase(Locale.getDefault())
-        text(c, weekday, x, 30 * u, 13 * u, 700, Theme.red, maxW = maxW)
-        text(c, cal.get(Calendar.DAY_OF_MONTH).toString(), x - 3 * u, 98 * u, 66 * u, 300, fg)
+        text(c, weekday, x, 30 * u, 13 * u, 700, Theme.accent, maxW = maxW)
+        val d = cal.get(Calendar.DAY_OF_MONTH).toString()
+        val pitch = DotMatrix.fit(d, maxW * 0.9f, 62 * u).coerceAtMost(8.5f * u)
+        dots(c, d, x, 44 * u, pitch, fg)
         val month = DateFormat.format("MMMM", cal).toString().replaceFirstChar { it.titlecase(Locale.getDefault()) }
         text(c, month, x, h - 18 * u, 14 * u, 600, fg2, maxW = maxW)
     }
@@ -232,7 +241,7 @@ class CalendarWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int
         val today = now.get(Calendar.DAY_OF_MONTH)
         val title = DateFormat.format("MMMM", now).toString().uppercase(Locale.getDefault())
         val ts = (if (big) 15 else 11) * u
-        text(c, title, x, y + ts, ts, 700, Theme.red)
+        text(c, title, x, y + ts, ts, 700, Theme.accent)
         val rows = (offset + days + 6) / 7
         val top = y + ts + 8 * u
         val cw = w / 7f
@@ -248,10 +257,10 @@ class CalendarWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int
             val cx = x + cw * (idx % 7 + 0.5f)
             val cy = top + ch * (idx / 7 + 1) + ch * 0.5f
             if (d == today) {
-                p.color = Theme.red
+                p.color = Theme.accent
                 c.drawCircle(cx, cy, min(cw, ch) * 0.44f, p)
             }
-            text(c, d.toString(), cx, cy + ds * 0.36f, ds, if (d == today) 700 else 500, if (d == today) Color.WHITE else fg, Paint.Align.CENTER)
+            text(c, d.toString(), cx, cy + ds * 0.36f, ds, if (d == today) 700 else 500, if (d == today) Theme.onAccent else fg, Paint.Align.CENTER)
         }
     }
 
@@ -270,27 +279,26 @@ class BatteryWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int 
         val col = when {
             DeviceState.charging -> Theme.green
             level <= 20 -> Theme.red
-            else -> Theme.green
+            else -> fg
         }
-        val rad = if (sx >= 4) h * 0.32f else min(w, h) * 0.3f
-        val cx = if (sx >= 4) h * 0.5f + 6 * u else w / 2f
-        val cy = if (sx >= 4) h / 2f else h * 0.42f
-        p.style = Paint.Style.STROKE
-        p.strokeCap = Paint.Cap.ROUND
-        p.strokeWidth = 9 * u
-        p.color = if (Theme.dark) 0x33FFFFFF else 0x1F000000
-        c.drawCircle(cx, cy, rad, p)
-        p.color = col
-        r.set(cx - rad, cy - rad, cx + rad, cy + rad)
-        c.drawArc(r, -90f, 360f * level.coerceIn(0, 100) / 100f, false, p)
-        p.style = Paint.Style.FILL
-        Glyphs.draw(c, if (DeviceState.charging) Glyph.BOLT else Glyph.PHONE, cx, cy, rad * 0.9f, fg, 2f)
-        if (sx >= 4) {
-            val x = h + 10 * u
-            text(c, "$level%", x, h * 0.52f, 52 * u, 300, fg)
-            text(c, if (DeviceState.charging) "Charging" else "Galaxy battery", x + 2 * u, h * 0.52f + 26 * u, 15 * u, 600, fg2, maxW = w - x - 12 * u)
-        } else {
-            text(c, "$level%", w / 2f, h - 20 * u, 22 * u, 600, fg, Paint.Align.CENTER)
+        val off = if (Theme.dark) 0x2EFFFFFF else 0x24000000
+        val wide = sx >= 4
+        val rad = if (wide) h * 0.36f else min(w, h) * 0.36f
+        val cx = if (wide) h * 0.5f + 4 * u else w / 2f
+        val cy = h / 2f
+        // a ring of dots, lit clockwise like an LED gauge
+        DotMatrix.ring(c, cx, cy, rad, 36, level / 100f, 3.3f * u, col, off)
+        val txt = level.toString()
+        val pitch = DotMatrix.fit(txt, rad * 1.05f, rad * 0.62f)
+        dots(c, txt, cx, cy - DotMatrix.height(pitch) / 2f - 4 * u, pitch, fg, Paint.Align.CENTER)
+        val sub = if (DeviceState.charging) "CHARGING" else "%"
+        text(c, sub, cx, cy + DotMatrix.height(pitch) / 2f + 12 * u, 10 * u, 700, if (DeviceState.charging) Theme.green else fg2, Paint.Align.CENTER)
+        if (wide) {
+            val x = h + 14 * u
+            text(c, "Phone", x, h * 0.42f, 17 * u, 700, fg)
+            val est = if (DeviceState.charging) "Charging · $level%" else if (level <= 20) "Low battery · $level%" else "$level% remaining"
+            text(c, est, x, h * 0.42f + 22 * u, 14 * u, 500, fg2, maxW = w - x - 14 * u)
+            DotMatrix.bar(c, x, h * 0.42f + 46 * u, w - x - 18 * u, 7 * u, level / 100f, col, off)
         }
     }
 
@@ -299,6 +307,159 @@ class BatteryWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int 
     } catch (e: Exception) { 0 }
 
     override fun onTap() = open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
+}
+
+// ------------------------------------------------------------------------------ Dot clock
+
+/** Nothing-style clock: hours and minutes as a dot-matrix display, minutes in the accent colour. */
+@SuppressLint("ViewConstructor")
+class DotClockWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int = 2) : GlassWidget(home, item, sx, sy) {
+    override fun drawContent(c: Canvas, w: Float, h: Float) {
+        val cal = Calendar.getInstance()
+        val is24 = DateFormat.is24HourFormat(context)
+        val hh = DateFormat.format(if (is24) "HH" else "hh", cal).toString()
+        val mm = DateFormat.format("mm", cal).toString()
+        val ghost = if (Theme.dark) 0x12FFFFFF else 0x0F000000
+        val pad = 18 * u
+        if (sx >= 4) {
+            val t = "$hh:$mm"
+            val pitch = DotMatrix.fit(t, w - pad * 2, h * 0.52f)
+            dots(c, hh, pad, pad + 4 * u, pitch, fg, ghost = ghost)
+            val hw = DotMatrix.width("$hh:", pitch) + pitch
+            dots(c, ":", pad + DotMatrix.width(hh, pitch) + pitch, pad + 4 * u, pitch, Theme.accent)
+            dots(c, mm, pad + hw, pad + 4 * u, pitch, Theme.accent, ghost = ghost)
+            val date = DateFormat.format("EEEE, d MMMM", cal).toString().replaceFirstChar { it.titlecase(Locale.getDefault()) }
+            text(c, date, pad, h - pad, 15 * u, 600, fg2, maxW = w * 0.6f)
+            val am = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock
+            if (am != null) {
+                val alarm = DateFormat.format(if (is24) "EEE H:mm" else "EEE h:mm a", am.triggerTime).toString()
+                text(c, alarm, w - pad, h - pad, 15 * u, 600, fg, Paint.Align.RIGHT)
+                Glyphs.draw(c, Glyph.ALARM, w - pad - tp.measureText(alarm) - 12 * u, h - pad - 5 * u, 16 * u, fg2, 2f)
+            }
+            return
+        }
+        // 2×2: hours over minutes, centred
+        val gap = 2f
+        val pitch = DotMatrix.fit(hh, w - pad * 2, (h - pad * 2) * 7f / (14f + gap))
+        val bw = DotMatrix.width(hh, pitch)
+        val total = DotMatrix.height(pitch) * 2 + gap * pitch
+        val x = (w - bw) / 2f
+        val y = (h - total) / 2f
+        dots(c, hh, x, y, pitch, fg, ghost = ghost)
+        dots(c, mm, x, y + DotMatrix.height(pitch) + gap * pitch, pitch, Theme.accent, ghost = ghost)
+    }
+
+    override fun onTap() = open(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+}
+
+// ------------------------------------------------------------------------------ Music
+
+/** Now playing (any app, through the notification listener), with play / skip buttons. */
+@SuppressLint("ViewConstructor")
+class MusicWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int = 2) : GlassWidget(home, item, sx, sy) {
+    private val art = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val clip = android.graphics.Path()
+    private val onMedia: () -> Unit = { invalidate() }
+    private val ticker = object : Runnable {
+        override fun run() { invalidate(); if (isAttachedToWindow && playing()) postDelayed(this, 1000) }
+    }
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); dev.mango.os.data.NotificationHub.listenMedia(onMedia); post(ticker) }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); dev.mango.os.data.NotificationHub.unlistenMedia(onMedia); removeCallbacks(ticker) }
+
+    private fun mc() = dev.mango.os.data.NotificationHub.media
+    private fun playing() = mc()?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+
+    // controls: centres of prev / play / next
+    private val ctl = FloatArray(6)
+
+    override fun drawContent(c: Canvas, w: Float, h: Float) {
+        val mc = mc()
+        val md = mc?.metadata
+        val pad = 16 * u
+        val title = md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+        val artist = md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
+            ?: md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+        val bmp = md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
+        val wide = sx >= 4
+        val aS = if (wide) h - pad * 2 else 56 * u
+        r.set(pad, pad, pad + aS, pad + aS)
+        val rr = 12 * u
+        if (bmp != null) {
+            clip.reset(); clip.addRoundRect(r, rr, rr, android.graphics.Path.Direction.CW)
+            c.save(); c.clipPath(clip)
+            val k = maxOf(aS / bmp.width, aS / bmp.height)
+            val dw = bmp.width * k; val dh = bmp.height * k
+            c.drawBitmap(bmp, null, RectF(r.centerX() - dw / 2, r.centerY() - dh / 2, r.centerX() + dw / 2, r.centerY() + dh / 2), art)
+            c.restore()
+        } else {
+            p.color = if (Theme.dark) 0x33FFFFFF else 0x14000000
+            c.drawRoundRect(r, rr, rr, p)
+            Glyphs.draw(c, Glyph.NOTE, r.centerX(), r.centerY(), aS * 0.42f, Theme.accent, 2.2f)
+        }
+        val tx = if (wide) r.right + 16 * u else pad
+        val tw = w - tx - pad
+        val ty = if (wide) pad + 20 * u else r.bottom + 22 * u
+        if (md == null) {
+            text(c, "Not Playing", tx, ty, 15 * u, 700, fg, maxW = tw)
+            text(c, "Tap to open music", tx, ty + 19 * u, 13 * u, 500, fg2, maxW = tw)
+            ctl.fill(-1f)
+            return
+        }
+        text(c, title.ifEmpty { "Unknown" }, tx, ty, 15 * u, 700, fg, maxW = tw)
+        text(c, artist, tx, ty + 19 * u, 13 * u, 500, fg2, maxW = tw)
+        if (wide) {
+            // dotted progress
+            val st = mc.playbackState
+            val dur = md.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)
+            if (st != null && dur > 0) {
+                val pos = st.position + if (st.state == android.media.session.PlaybackState.STATE_PLAYING)
+                    ((android.os.SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong() else 0L
+                DotMatrix.bar(c, tx, ty + 38 * u, tw, 6 * u, pos.toFloat() / dur, fg, if (Theme.dark) 0x2EFFFFFF else 0x24000000)
+            }
+        }
+        val cy = if (wide) h - pad - 16 * u else pad + aS / 2f
+        val glyphs = listOf(Glyph.PREV, if (playing()) Glyph.PAUSE else Glyph.PLAY, Glyph.NEXT)
+        if (wide) {
+            val step = tw / 3f
+            for (i in 0..2) { ctl[i * 2] = tx + step * (i + 0.5f); ctl[i * 2 + 1] = cy }
+        } else {
+            // small: just play/pause beside the art, skip under it
+            ctl[0] = -1f; ctl[1] = -1f
+            ctl[2] = w - pad - 20 * u; ctl[3] = cy
+            ctl[4] = -1f; ctl[5] = -1f
+        }
+        for (i in 0..2) {
+            if (ctl[i * 2] < 0f) continue
+            if (i == 1) {
+                p.color = fg
+                c.drawCircle(ctl[2], ctl[3], 20 * u, p)
+                Glyphs.draw(c, glyphs[1], ctl[2], ctl[3], 18 * u, if (Theme.dark) Color.BLACK else Color.WHITE, 2.2f)
+            } else Glyphs.draw(c, glyphs[i], ctl[i * 2], ctl[i * 2 + 1], 20 * u, fg, 2.2f)
+        }
+    }
+
+    override fun onTapAt(x: Float, y: Float) {
+        val mc = mc()
+        if (mc?.metadata == null) {
+            if (!dev.mango.os.data.NotificationHub.connected) { dev.mango.os.data.NotificationHub.requestAccess(context); return }
+            open(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
+            return
+        }
+        for (i in 0..2) {
+            if (ctl[i * 2] < 0f) continue
+            if (hypot(x - ctl[i * 2], y - ctl[i * 2 + 1]) < 28 * u) {
+                val t = mc.transportControls
+                when (i) { 0 -> t.skipToPrevious(); 1 -> if (playing()) t.pause() else t.play(); 2 -> t.skipToNext() }
+                Ui.tick(this)
+                postDelayed({ invalidate() }, 250)
+                return
+            }
+        }
+        try { mc.sessionActivity?.send() } catch (e: Exception) {
+            context.packageManager.getLaunchIntentForPackage(mc.packageName)?.let { open(it) }
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------ Weather
@@ -326,7 +487,8 @@ class WeatherWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int 
         }
         val top = pad + 16 * u
         text(c, wx.place, pad, top, 16 * u, 700, white, maxW = w * (if (sx >= 4) 0.45f else 1f) - pad * 1.5f)
-        text(c, WeatherRepo.unit(wx.temp), pad - 2 * u, top + 50 * u, 50 * u, 300, white)
+        val t = WeatherRepo.unit(wx.temp)
+        dots(c, t, pad, top + 12 * u, DotMatrix.fit(t, (if (sx >= 4) w * 0.4f else w - pad * 2), 40 * u).coerceAtMost(6.2f * u), white)
         if (sx >= 4) {
             val rx = w - pad
             Glyphs.draw(c, Glyphs.weatherGlyph(wx.code, wx.day), rx - 13 * u, top - 4 * u, 24 * u, white, 2f)
@@ -361,7 +523,9 @@ class WeatherWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int 
 /** Builds Mango's own widget views (also used for picker previews). */
 object WidgetFactory {
     val kinds = listOf(
+        Triple("dotclock", "Dot Clock", listOf(2 to 2, 4 to 2)),
         Triple("weather", "Weather", listOf(2 to 2, 4 to 2)),
+        Triple("music", "Music", listOf(2 to 2, 4 to 2)),
         Triple("clock", "Clock", listOf(2 to 2, 4 to 2)),
         Triple("calendar", "Calendar", listOf(2 to 2, 4 to 2, 4 to 4)),
         Triple("battery", "Batteries", listOf(2 to 2, 4 to 2))
@@ -369,6 +533,8 @@ object WidgetFactory {
 
     fun create(home: HomeActivity, kind: String, item: WidgetItem?, sx: Int, sy: Int): GlassWidget = when (kind) {
         "clock" -> ClockWidget(home, item, sx, sy)
+        "dotclock" -> DotClockWidget(home, item, sx, sy)
+        "music" -> MusicWidget(home, item, sx, sy)
         "calendar" -> CalendarWidget(home, item, sx, sy)
         "battery" -> BatteryWidget(home, item, sx, sy)
         else -> WeatherWidget(home, item, sx, sy)

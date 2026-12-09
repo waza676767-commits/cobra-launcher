@@ -306,8 +306,44 @@ class IslandService : AccessibilityService(), IslandView.Host {
         island?.collapse()
     }
 
+    override fun hub(action: String) {
+        when (action) {
+            "shade" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            "torch" -> try {
+                val cm = getSystemService(CameraManager::class.java)
+                val id = torchId ?: cm.cameraIdList.firstOrNull {
+                    cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                }
+                if (id != null) cm.setTorchMode(id, IslandHub.live("torch") == null)
+            } catch (e: Exception) {
+            }
+            "ringer" -> try {
+                val am = getSystemService(AudioManager::class.java)
+                am.ringerMode = if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL
+            } catch (e: Exception) {
+            }
+            "camera" -> {
+                island?.collapse()
+                try {
+                    startActivity(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                }
+            }
+            "shot" -> {
+                // fold the hub away first so it isn't in the picture
+                island?.collapse()
+                main.postDelayed({ performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) }, 550)
+            }
+            "lock" -> {
+                island?.collapse()
+                main.postDelayed({ performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }, 250)
+            }
+        }
+    }
+
     override fun media(action: String) {
         val tc = NotificationHub.media?.transportControls ?: return
+        if (action.startsWith("seek:")) { action.removePrefix("seek:").toLongOrNull()?.let { tc.seekTo(it) }; return }
         when (action) {
             "play" -> tc.play()
             "pause" -> tc.pause()
@@ -370,7 +406,7 @@ class IslandService : AccessibilityService(), IslandView.Host {
         main.postDelayed({
             IslandHub.post(
                 Alert(
-                    AlertKind.MESSAGE, "Mango OS", "This is how messages show up. Tap to open, hold to keep it, swipe to dismiss.",
+                    AlertKind.MESSAGE, "SONA", "This is how messages show up. Tap to open, hold to keep it, swipe to dismiss.",
                     "demo", IslandHub.icon(packageName), duration = 4200
                 )
             )
@@ -421,6 +457,8 @@ class IslandService : AccessibilityService(), IslandView.Host {
                     "clear" -> { Kind.values().forEach { IslandHub.removeLive("debug-" + it.name) }; IslandHub.dismissAlert(); v.collapse() }
                     "expand" -> IslandHub.shown().firstOrNull()?.let { v.expand(it.id) }
                     "collapse" -> v.collapse()
+                    "hub" -> v.openHub()
+                    "cycle" -> IslandHub.cycle()
                     "swipe" -> {
                         val x = i.getStringExtra("x")?.toFloatOrNull() ?: return
                         val y = i.getStringExtra("y")?.toFloatOrNull() ?: return

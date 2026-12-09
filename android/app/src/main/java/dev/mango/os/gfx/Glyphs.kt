@@ -16,13 +16,14 @@ enum class Glyph {
     FLASHLIGHT, CAMERA, BELL, SUN, MOON, CLOUD, CLOUD_SUN, RAIN, SNOW, BOLT, FOG,
     APPEARANCE, FLOWER, GRID, PHONE, WIDGETS, SPARKLES, BATTERY, EYE_SLASH, INFO, SWAP,
     PENCIL, TRASH, PLAY, PAUSE, NEXT, PREV, TEXT_SIZE, FOLDER, LOCATION, ALARM, CALENDAR,
-    PHOTO, HOME, SHORTCUT, LEAF, MANGO,
-    HANDSET, HANDSET_DOWN, NOTE, TIMER, ARROW_UP, BELL_SLASH, VIBRATE, AIRPLANE, HEADPHONES, BUBBLE, DOWNLOAD, RECORD, ISLAND
+    PHOTO, HOME, SHORTCUT, LEAF, LOGO,
+    HANDSET, HANDSET_DOWN, NOTE, TIMER, ARROW_UP, BELL_SLASH, VIBRATE, AIRPLANE, HEADPHONES, BUBBLE, DOWNLOAD, RECORD, ISLAND,
+    SCREENSHOT
 }
 
 object Glyphs {
-    /** The Mango OS logo outline (108-unit icon viewport), loaded at startup. */
-    var mango: Path? = null
+    /** The SONA "S" logo (108-unit icon viewport), loaded at startup. */
+    var logo: Path? = null
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
@@ -40,6 +41,13 @@ object Glyphs {
         p.strokeWidth = weight
         stroke()
         when (g) {
+            Glyph.SCREENSHOT -> {
+                c.drawLine(4f, 9f, 4f, 4f, p); c.drawLine(4f, 4f, 9f, 4f, p)
+                c.drawLine(15f, 4f, 20f, 4f, p); c.drawLine(20f, 4f, 20f, 9f, p)
+                c.drawLine(20f, 15f, 20f, 20f, p); c.drawLine(20f, 20f, 15f, 20f, p)
+                c.drawLine(9f, 20f, 4f, 20f, p); c.drawLine(4f, 20f, 4f, 15f, p)
+                c.drawCircle(12f, 12f, 2.6f, p)
+            }
             Glyph.SEARCH -> { c.drawCircle(10.5f, 10.5f, 6.5f, p); c.drawLine(15.5f, 15.5f, 20.5f, 20.5f, p) }
             Glyph.PLUS -> { c.drawLine(12f, 5f, 12f, 19f, p); c.drawLine(5f, 12f, 19f, 12f, p) }
             Glyph.MINUS -> c.drawLine(6f, 12f, 18f, 12f, p)
@@ -213,11 +221,11 @@ object Glyphs {
                 path.reset(); path.moveTo(6f, 9.5f); path.lineTo(6f, 20f); path.lineTo(18f, 20f); path.lineTo(18f, 9.5f); c.drawPath(path, p)
             }
             Glyph.SHORTCUT -> { c.drawLine(7f, 17f, 17f, 7f, p); poly(c, 9f, 7f, 17f, 7f, 17f, 15f) }
-            Glyph.MANGO -> mango?.let { m ->
+            Glyph.LOGO -> logo?.let { m ->
                 fill()
                 c.save()
                 c.translate(12f, 12f)
-                c.scale(24f / 62f, 24f / 62f)
+                c.scale(24f / 52f, 24f / 52f)
                 c.translate(-54f, -54f)
                 c.drawPath(m, p)
                 c.restore()

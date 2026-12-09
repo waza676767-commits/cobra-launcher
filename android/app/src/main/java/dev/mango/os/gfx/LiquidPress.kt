@@ -2,6 +2,8 @@ package dev.mango.os.gfx
 
 import android.view.View
 import dev.mango.os.core.Spring
+import dev.mango.os.core.Theme
+import dev.mango.os.core.argb
 
 /**
  * Touch on Liquid Glass, the way iOS 26 does it: the glass lights up under the finger, bends
@@ -33,9 +35,15 @@ class LiquidPress(private val v: View, private val swell: Float = 0.08f, private
     }
 
     fun up() {
-        // released glass overshoots its resting size and wobbles once, like a drop of liquid
-        spring.stiffness = 420f
-        spring.dampingRatio = 0.45f
+        if (Theme.liquid) {
+            // released glass overshoots its resting size and wobbles once, like a drop of liquid
+            spring.stiffness = 420f
+            spring.dampingRatio = 0.45f
+        } else {
+            // frosted / solid: a calm, quick release with no wobble
+            spring.stiffness = 700f
+            spring.dampingRatio = 0.9f
+        }
         spring.animateTo(0f)
     }
 
@@ -45,10 +53,17 @@ class LiquidPress(private val v: View, private val swell: Float = 0.08f, private
         v.postDelayed({ up() }, 110)
     }
 
-    val scale get() = 1f + swell * amount
+    /** Liquid: swells (or sinks when [swell] < 0). Frosted: everything sinks a little, like a real button. */
+    val scale get() = if (Theme.liquid) 1f + swell * amount else 1f - 0.045f * amount
 
     fun applyTo(g: GlassPainter) {
         val a = amount.coerceIn(0f, 1f)
+        if (!Theme.liquid) {
+            g.touchAmount = 0f; g.magnify = 0f; g.refraction = 1f
+            g.overlay = if (a > 0.01f) argb(a * (if (Theme.dark) 0.10f else 0.06f), if (Theme.dark) -1 else 0xFF000000.toInt()) else 0
+            return
+        }
+        g.overlay = 0
         g.touchAt(x, y)
         g.touchAmount = a
         g.magnify = if (lens) a else 0f

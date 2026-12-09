@@ -330,7 +330,7 @@ class SettingsActivity : Activity() {
     private val gray = 0xFF8E8E93.toInt()
 
     private fun main(): Page {
-        val p = Page(this, "Settings")
+        val p = Page(this, "Control")
         val isDefault = HomeSwitch.isDefault(this)
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val firstOther = p.body.childCount + 2
@@ -342,13 +342,13 @@ class SettingsActivity : Activity() {
         val todo = listOf(!isDefault, !NotificationHub.hasAccess(this), !IslandService.running).count { it }
         if (todo > 0) {
             p.group {
-                add(kit.row("Finish Setting Up", Glyph.HOME, green, subtitle = if (todo == 1 && !isDefault) "Make Mango OS your Home Screen" else if (todo == 1) "1 step left" else "$todo steps left", chevron = true,
+                add(kit.row("Finish Setting Up", Glyph.HOME, green, subtitle = if (todo == 1 && !isDefault) "Make SONA your Home Screen" else if (todo == 1) "1 step left" else "$todo steps left", chevron = true,
                     accessory = Badge(this@SettingsActivity, "$todo")) { dev.mango.os.home.WelcomeActivity.open(this@SettingsActivity) }, 60.dpi)
             }
         }
-        p.group(footer = "Opens Android's “Default home app” list. Pick One UI Home to go back, or Mango to come back. You can also add the “Switch Home” tile to Quick Settings.") {
-            nav("Switch Home Screen", Glyph.SWAP, indigo, if (isDefault) "Mango" else "One UI Home") { HomeSwitch.openPicker(this@SettingsActivity) }
-            if (!isDefault) nav("Try Mango OS Now", Glyph.SPARKLES, purple, null, "Opens Mango OS without changing your default") {
+        p.group(footer = "Opens Android's “Default home app” list. Pick One UI Home to go back, or SONA to come back. You can also add the “Switch Home” tile to Quick Settings.") {
+            nav("Switch Home Screen", Glyph.SWAP, indigo, if (isDefault) "SONA" else "One UI Home") { HomeSwitch.openPicker(this@SettingsActivity) }
+            if (!isDefault) nav("Try SONA Now", Glyph.SPARKLES, purple, null, "Opens SONA without changing your default") {
                 startActivity(Intent(this@SettingsActivity, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         }
@@ -365,7 +365,7 @@ class SettingsActivity : Activity() {
         p.group {
             nav("Motion & Battery", Glyph.BATTERY, green) { push("motion") }
             nav("Hidden Apps", Glyph.EYE_SLASH, gray, Prefs.hidden.size.takeIf { it > 0 }?.toString()) { push("hidden") }
-            nav("About Mango OS", Glyph.INFO, gray) { push("about") }
+            nav("About SONA", Glyph.INFO, gray) { push("about") }
         }
         return p
     }
@@ -385,7 +385,7 @@ class SettingsActivity : Activity() {
         Triple("Dynamic Island", "island pill camera live activities calls music timer silent focus charging notch move resize size", "island"),
         Triple("Motion & Battery", "animation speed reduce motion transparency power saving smooth 120 motion blur", "motion"),
         Triple("Hidden Apps", "hide hidden show", "hidden"),
-        Triple("About Mango OS", "version restart", "about")
+        Triple("About SONA", "version restart", "about")
     )
 
     private fun showSearch(body: LinearLayout, results: LinearLayout, firstOther: Int, q: String) {
@@ -438,7 +438,7 @@ class SettingsActivity : Activity() {
         Prefs.wallpaper == "liquid" -> "Liquid"
         else -> WallpaperArt.find(Prefs.wallpaper).name
     }
-    private fun styleName(s: String) = mapOf("colorful" to "Colourful", "dark" to "Dark", "clear" to "Clear", "tinted" to "Tinted")[s] ?: s
+    private fun styleName(s: String) = mapOf("sona" to "SONA Glass", "colorful" to "Original", "mono" to "Mono", "dark" to "Dark", "clear" to "Clear", "tinted" to "Tinted")[s] ?: s
 
     private fun appearance(): Page {
         val p = Page(this, "Appearance")
@@ -450,7 +450,18 @@ class SettingsActivity : Activity() {
                 recreate()
             }
         }
-        p.group(footer = "Liquid Glass bends and lightly blurs your wallpaper. Turn this on for solid panels (a little lighter on battery).") {
+        val mats = listOf("frosted", "liquid", "solid")
+        p.group("Material", footer = "Frosted is clean, calm glass that blurs your wallpaper (recommended). Liquid bends light at the edges like iOS 26. Solid has no transparency and is lightest on battery.") {
+            segmented(listOf("Frosted", "Liquid", "Solid"), mats.indexOf(Prefs.material).coerceAtLeast(0)) { i ->
+                Prefs.material = mats[i]
+                Theme.update(this@SettingsActivity)
+                recreate()
+            }
+        }
+        p.group("Accent Colour", footer = "Used for switches, selections, the clock's seconds and highlights across SONA.") {
+            view(AccentPicker())
+        }
+        p.group(footer = "Turn this on for solid panels everywhere (a little lighter on battery).") {
             toggle("Reduce Transparency", Prefs.reduceTransparency) { Prefs.reduceTransparency = it; Theme.update(this@SettingsActivity); root.invalidate() }
         }
         return p
@@ -474,9 +485,11 @@ class SettingsActivity : Activity() {
     private fun icons(): Page {
         val p = Page(this, "App Icons")
         val styles = listOf(
-            "colorful" to "Original colours, glossy edge",
+            "sona" to "Frosted white symbols on black glass tiles",
+            "colorful" to "Every app in its own colours. Easiest to find",
+            "mono" to "Monochrome symbols on graphite tiles, Nothing style",
             "dark" to "Dark tiles, easier on the eyes at night",
-            "clear" to "Liquid Glass with clean, monochrome symbols",
+            "clear" to "Glass tiles with clean, monochrome symbols",
             "tinted" to "One colour of your choice"
         )
         p.group {
@@ -493,7 +506,7 @@ class SettingsActivity : Activity() {
         }
         val mathy = dev.mango.os.data.Overrides.mathyInstalled(this)
         val custom = dev.mango.os.data.Overrides.looks.size
-        p.group("Custom Icons & Names", footer = "Rename any app and give it your own icon (emoji, letters, a photo or another app's icon) in Mathy. Mango OS shows it on the Home Screen, in folders, the App Library and Search. Tip: long-press an app › Change Icon & Name.") {
+        p.group("Custom Icons & Names", footer = "Rename any app and give it your own icon (emoji, letters, a photo or another app's icon) in Mathy. SONA shows it on the Home Screen, in folders, the App Library and Search. Tip: long-press an app › Change Icon & Name.") {
             if (mathy) nav("Open Mathy", Glyph.PENCIL, 0xFF3A5BF0.toInt(), if (custom > 0) "$custom changed" else null) {
                 packageManager.getLaunchIntentForPackage(dev.mango.os.data.Overrides.MATHY)?.let { startActivity(it) }
             } else nav("Get Mathy", Glyph.PENCIL, 0xFF3A5BF0.toInt(), "Not installed") {
@@ -509,7 +522,7 @@ class SettingsActivity : Activity() {
             segmented(listOf("4 columns", "5 columns"), if (Prefs.columns >= 5) 1 else 0, "Columns") { Prefs.columns = if (it == 1) 5 else 4 }
             segmented(listOf("5 rows", "6 rows", "7 rows"), (Prefs.rows - 5).coerceIn(0, 2), "Rows") { Prefs.rows = it + 5 }
         }
-        p.group("Size", footer = "GUI Scale makes everything in Mango bigger or smaller: icons, text, widgets, dock and menus.") {
+        p.group("Size", footer = "GUI Scale makes everything in SONA bigger or smaller: icons, text, widgets, dock and menus.") {
             slider("GUI Scale", 0.8f, 1.2f, Prefs.uiScale, 0.05f, { "${(it * 100).roundToInt()}%" }) { Prefs.uiScale = it; Theme.update(this@SettingsActivity); recreate() }
             slider("Icon Size", 0.8f, 1.2f, Prefs.iconScale, 0.05f, { "${(it * 100).roundToInt()}%" }) { Prefs.iconScale = it }
             toggle("Show App Names", Prefs.labels) { Prefs.labels = it }
@@ -542,10 +555,10 @@ class SettingsActivity : Activity() {
 
     private fun widgets(): Page {
         val p = Page(this, "Widgets")
-        p.group(footer = "Mango has Weather, Clock, Calendar and Batteries widgets in small, medium and large sizes, and can show widgets from your other apps too. Long-press the Home Screen and tap + to add one.") {
+        p.group(footer = "SONA has Weather, Clock, Calendar and Batteries widgets in small, medium and large sizes, and can show widgets from your other apps too. Long-press the Home Screen and tap + to add one.") {
             button("Add a Widget") { openHome("widgets") }
         }
-        p.group("Weather", footer = "Weather from Open-Meteo. Updates at most every 30 minutes, and only while a weather widget is on screen. Automatic uses your time zone's city, so Mango needs no location permission.") {
+        p.group("Weather", footer = "Weather from Open-Meteo. Updates at most every 30 minutes, and only while a weather widget is on screen. Automatic uses your time zone's city, so SONA needs no location permission.") {
             toggle("Automatic City", Prefs.weatherUseLocation, Glyph.LOCATION, blue, if (Prefs.weatherUseLocation && Prefs.weatherAutoCity.isNotEmpty()) Prefs.weatherAutoCity else null) { on ->
                 Prefs.weatherUseLocation = on
                 Prefs.weatherTime = 0L
@@ -618,15 +631,15 @@ class SettingsActivity : Activity() {
     private fun lock(): Page {
         val p = Page(this, "Lock Screen")
         val secure = getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
-        p.group(footer = "Mango's lock screen sits on top of One UI's lock, so your PIN and fingerprint keep protecting the phone. It only appears while Mango OS is your Home Screen.") {
-            toggle("Mango Lock Screen", Prefs.lockEnabled, Glyph.LOCK, purple) { on ->
+        p.group(footer = "SONA's lock screen sits on top of One UI's lock, so your PIN and fingerprint keep protecting the phone. It only appears while SONA is your Home Screen.") {
+            toggle("SONA Lock Screen", Prefs.lockEnabled, Glyph.LOCK, purple) { on ->
                 Prefs.lockEnabled = on
                 if (on && !LockController.canShow(this@SettingsActivity)) {
                     MangoDialog.show(this@SettingsActivity, "One more step",
-                        "The lock screen appears when you wake the phone, once Mango OS is your Home Screen.",
+                        "The lock screen appears when you wake the phone, once SONA is your Home Screen.",
                         listOf(
                             MangoDialog.Action("Later"),
-                            MangoDialog.Action("Make Mango Home", MangoDialog.Style.BOLD) { HomeSwitch.makeDefault(this@SettingsActivity) }
+                            MangoDialog.Action("Make SONA Home", MangoDialog.Style.BOLD) { HomeSwitch.makeDefault(this@SettingsActivity) }
                         ))
                 }
                 refresh()
@@ -635,9 +648,9 @@ class SettingsActivity : Activity() {
         }
         if (Prefs.lockEnabled) {
             p.group("Unlocking", footer = if (secure)
-                "Your phone has a PIN, pattern or password, so after you swipe up Android shows One UI's keypad: no app can skip that, it's what keeps the phone safe.\n\nFastest way in: touch the fingerprint sensor while Mango's lock screen is showing. With “Open on Fingerprint” on, Mango opens the phone straight away, no swipe and no One UI screen."
+                "Your phone has a PIN, pattern or password, so after you swipe up Android shows One UI's keypad: no app can skip that, it's what keeps the phone safe.\n\nFastest way in: touch the fingerprint sensor while SONA's lock screen is showing. With “Open on Fingerprint” on, SONA opens the phone straight away, no swipe and no One UI screen."
             else
-                "Your phone has no PIN, so swiping up on Mango's lock screen opens the phone directly.") {
+                "Your phone has no PIN, so swiping up on SONA's lock screen opens the phone directly.") {
                 toggle("Open on Fingerprint", Prefs.lockFastUnlock, Glyph.LOCK_OPEN, green, "Skip the swipe once the phone recognises your fingerprint or face") { Prefs.lockFastUnlock = it }
                 nav("One UI Lock Settings", Glyph.GEAR, gray, subtitle = "Screen lock type, fingerprints, face recognition") {
                     try { startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) } catch (e: Exception) {
@@ -646,8 +659,8 @@ class SettingsActivity : Activity() {
                 }
             }
             p.group("Clock") {
-                val styles = listOf("glass", "bold", "thin")
-                segmented(listOf("Glass", "Bold", "Thin"), styles.indexOf(Prefs.lockClock).coerceAtLeast(0)) { Prefs.lockClock = styles[it] }
+                val styles = listOf("dots", "glass", "bold", "thin")
+                segmented(listOf("Dots", "Glass", "Bold", "Thin"), styles.indexOf(Prefs.lockClock).coerceAtLeast(0)) { Prefs.lockClock = styles[it] }
             }
             p.group("Show") {
                 toggle("Widgets", Prefs.lockWidgets, subtitle = "Battery, weather, alarm and date under the clock") { Prefs.lockWidgets = it }
@@ -668,7 +681,7 @@ class SettingsActivity : Activity() {
     private fun permissionRows(g: Group) {
         val notif = NotificationHub.hasAccess(this)
         g.nav("Notification Access", Glyph.BELL, red, if (notif) "Allowed" else "Allow") { NotificationHub.requestAccess(this) }
-        g.nav("Home Screen", Glyph.HOME, indigo, if (HomeSwitch.isDefault(this)) "Mango OS" else "Set up") { HomeSwitch.makeDefault(this) }
+        g.nav("Home Screen", Glyph.HOME, indigo, if (HomeSwitch.isDefault(this)) "SONA" else "Set up") { HomeSwitch.makeDefault(this) }
         g.nav("App Info", Glyph.INFO, gray) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
@@ -680,7 +693,7 @@ class SettingsActivity : Activity() {
         p.group("App Icon Badges") {
             segmented(listOf("Number", "Dot", "Off"), o.indexOf(Prefs.badges).coerceAtLeast(0)) { Prefs.badges = o[it] }
         }
-        p.group(footer = "Mango reads notifications only to show them on its lock screen and as icon badges. Nothing leaves your phone.") {
+        p.group(footer = "SONA reads notifications only to show them on its lock screen and as icon badges. Nothing leaves your phone.") {
             permissionRows(this)
         }
         return p
@@ -688,10 +701,10 @@ class SettingsActivity : Activity() {
 
     private fun motion(): Page {
         val p = Page(this, "Motion & Battery")
-        p.group(footer = "Mango draws nothing while you're not touching it: no live wallpaper, no timers. Widgets refresh once a minute while visible, weather every 30 minutes.") {
+        p.group(footer = "SONA draws nothing while you're not touching it: no live wallpaper, no timers. Widgets refresh once a minute while visible, weather every 30 minutes.") {
             toggle("Reduce Motion", Prefs.reduceMotion, Glyph.SPARKLES, blue, "Fades instead of zooms, no icon jiggle, no bounce") { Prefs.reduceMotion = it; Theme.update(this@SettingsActivity) }
             toggle("Reduce Transparency", Prefs.reduceTransparency, Glyph.APPEARANCE, gray, "Solid panels instead of glass") { Prefs.reduceTransparency = it; Theme.update(this@SettingsActivity); root.invalidate() }
-            toggle("Follow Power Saving", Prefs.autoLowPower, Glyph.BATTERY, green, "When One UI's Power saving is on, Mango switches to reduced motion and transparency") { Prefs.autoLowPower = it }
+            toggle("Follow Power Saving", Prefs.autoLowPower, Glyph.BATTERY, green, "When One UI's Power saving is on, SONA switches to reduced motion and transparency") { Prefs.autoLowPower = it }
         }
         p.group("Motion Blur", footer = "Camera-like blur on fast movement: swiping between pages and coming back home. Only drawn while things move.") {
             slider("Strength", 0f, 1f, if (Prefs.motionBlur) Prefs.blurStrength else 0f, 0.05f, { if (it < 0.02f) "Off" else "${(it * 100).roundToInt()}%" }) {
@@ -714,8 +727,8 @@ class SettingsActivity : Activity() {
         val p = Page(this, "Dynamic Island")
         val on = IslandService.running
         if (!on) {
-            p.group(footer = "Android only lets an accessibility service draw around the camera, above the status bar. Mango's reads nothing on your screen: it only learns which app is open, so that app's own activity isn't shown twice.\n\nIf the switch is greyed out: App info › ⋮ (top-right) › “Allow restricted settings”, then try again.") {
-                nav("Turn On Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), "Off", "Accessibility › Installed apps › Mango Dynamic Island") { IslandService.openSettings(this@SettingsActivity) }
+            p.group(footer = "Android only lets an accessibility service draw around the camera, above the status bar. SONA's reads nothing on your screen: it only learns which app is open, so that app's own activity isn't shown twice.\n\nIf the switch is greyed out: App info › ⋮ (top-right) › “Allow restricted settings”, then try again.") {
+                nav("Turn On Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), "Off", "Accessibility › Installed apps › SONA Dynamic Island") { IslandService.openSettings(this@SettingsActivity) }
                 nav("App Info", Glyph.INFO, gray) {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }
@@ -753,6 +766,8 @@ class SettingsActivity : Activity() {
             }
             p.group("Behaviour") {
                 toggle("Show When Idle", Prefs.islandIdle, subtitle = "Keep the black pill around the camera when nothing is going on") { Prefs.islandIdle = it }
+                toggle("Island Hub", Prefs.islandHub, subtitle = "Long-press the resting island for the time, battery, torch, ringer, camera, screenshot and lock. Pull down on it for notifications") { Prefs.islandHub = it }
+                toggle("Progress Ring", Prefs.islandRing, subtitle = "A dotted line around the island fills up with song, download and charging progress") { Prefs.islandRing = it }
                 toggle("Hide in Landscape", Prefs.islandHideFullscreen, subtitle = "Full-screen videos and games. Incoming calls still show") { Prefs.islandHideFullscreen = it }
             }
             p.group("Show in the Island", footer = "Silent, Vibrate, Ring, Do Not Disturb, Modes and Routines and Airplane mode appear as quick alerts, like flipping the iPhone's switch.\n\nTip: so new messages don't pop up twice, set One UI's Settings › Notifications › Notification pop-up style to “Brief”, or turn pop-ups off.") {
@@ -797,9 +812,9 @@ class SettingsActivity : Activity() {
             row("Version", value = BuildConfig.VERSION_NAME)
             row("Made for", value = "Galaxy A56 · Android 15")
         }
-        p.group(footer = "Mango is a home screen and lock screen app. It doesn't change One UI itself, so you can switch back to One UI Home at any time and everything is exactly as it was.") {
+        p.group(footer = "SONA is a home screen and lock screen app. It doesn't change One UI itself, so you can switch back to One UI Home at any time and everything is exactly as it was.") {
             nav("Switch Home Screen", Glyph.SWAP, indigo) { HomeSwitch.openPicker(this@SettingsActivity) }
-            button("Restart Mango OS") {
+            button("Restart SONA") {
                 Prefs.sp.edit().commit()
                 android.os.Process.killProcess(android.os.Process.myPid())
             }
@@ -837,7 +852,7 @@ class SettingsActivity : Activity() {
 
     // ------------------------------------------------------------------ custom rows
 
-    /** "Mango" header card, like the account card at the top of iOS Settings. */
+    /** "SONA" header card, like the account card at the top of iOS Settings. */
     @SuppressLint("ViewConstructor")
     private class MangoCard(a: Activity) : LinearLayout(a) {
         init {
@@ -851,7 +866,7 @@ class SettingsActivity : Activity() {
             }
             addView(icon)
             val texts = LinearLayout(a).apply { orientation = VERTICAL; setPadding(14.dpi, 0, 0, 0) }
-            texts.addView(Kit(a).text("Mango OS", 22.dp, Theme.text, 600))
+            texts.addView(Kit(a).text("SONA", 22.dp, Theme.text, 600))
             texts.addView(Kit(a).text("Home Screen, Lock Screen & Widgets", 14.dp, Theme.text2).apply { setPadding(0, 4.dpi, 0, 0) })
             addView(texts, LayoutParams(0, -2, 1f))
         }
@@ -875,7 +890,7 @@ class SettingsActivity : Activity() {
     /** Built-in wallpapers as a 3-column grid of live thumbnails. */
     @SuppressLint("ViewConstructor")
     private inner class WallpaperGrid : ViewGroup(this@SettingsActivity) {
-        private val all = WallpaperArt.all
+        private val all = WallpaperArt.pickable
         private val thumbs = HashMap<String, Bitmap>()
         private val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -888,7 +903,7 @@ class SettingsActivity : Activity() {
             val (sw, sh) = Backdrop.screenSize(this@SettingsActivity)
             val tw = sw / 5
             val th = sh / 5
-            for (s in all) if (s.id != "liquid") Backdrop.thumbnail(s.id, tw, th) { b -> thumbs[s.id] = b; invalidate() }
+            for (s in WallpaperArt.all) if (s.id !in WallpaperArt.adaptive) Backdrop.thumbnail(s.id, tw, th) { b -> thumbs[s.id] = b; invalidate() }
         }
 
         // room at the sides for the selection ring, which sits just outside its tile
@@ -934,10 +949,11 @@ class SettingsActivity : Activity() {
                 val y = 8.dp + (i / cols) * (ch + gap)
                 r.set(x, y, x + cw, y + ch - 30.dp)
                 val b = thumbs[s.id]
-                val dark = thumbs["obsidian"]
-                val light = thumbs["pearl"]
-                if (s.id == "liquid" && dark != null && light != null) {
-                    // Liquid follows Dark / Light mode: show both halves, split on the diagonal
+                val halves = when (s.id) { "liquid" -> "obsidian" to "pearl"; "horizon" -> "horizon-dark" to "horizon-light"; "dot" -> "dot-dark" to "dot-light"; else -> null }
+                val dark = halves?.let { thumbs[it.first] }
+                val light = halves?.let { thumbs[it.second] }
+                if (dark != null && light != null) {
+                    // follows Dark / Light mode: show both halves, split on the diagonal
                     tile(dark)
                     split.reset()
                     split.moveTo(r.right, r.top); split.lineTo(r.right, r.bottom); split.lineTo(r.left, r.bottom); split.close()
@@ -1065,6 +1081,43 @@ class SettingsActivity : Activity() {
                 val i = ((ev.x - 16.dp) / step()).toInt().coerceIn(0, colors.size - 1)
                 Prefs.tintColor = colors[i]
                 refresh()
+            }
+            return true
+        }
+    }
+
+    /** The accent colours as a row of dots. */
+    private inner class AccentPicker : View(this@SettingsActivity) {
+        private val ids = Theme.accents.keys.toList()
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), 64.dpi)
+        private fun step() = (width - 24.dp) / ids.size
+        override fun onDraw(c: Canvas) {
+            val st = step()
+            val r = minOf(13.dp, st * 0.36f)
+            for ((i, id) in ids.withIndex()) {
+                val cx = 12.dp + st * (i + 0.5f)
+                p.style = Paint.Style.FILL
+                p.color = Theme.accentOf(id)
+                c.drawCircle(cx, height / 2f, r, p)
+                if (Prefs.accent == id) {
+                    p.style = Paint.Style.STROKE
+                    p.strokeWidth = 2.5f.dp
+                    p.color = Theme.text
+                    c.drawCircle(cx, height / 2f, r + 5.dp, p)
+                }
+            }
+        }
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                val i = ((ev.x - 12.dp) / step()).toInt().coerceIn(0, ids.size - 1)
+                if (Prefs.accent != ids[i]) {
+                    Prefs.accent = ids[i]
+                    Theme.update(this@SettingsActivity)
+                    Ui.tick(this)
+                    recreate()
+                }
             }
             return true
         }

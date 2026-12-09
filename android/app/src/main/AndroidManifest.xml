@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Weather (Open-Meteo, no account). The only permissions Mango asks for: nothing the user
+    <!-- Weather (Open-Meteo, no account). The only permissions SONA asks for: nothing the user
          has to approve. Calls / music / messages come from Notification Access, the Dynamic Island
          from its accessibility switch; both are optional and turned on in the welcome screen. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- puts the Mango wallpaper behind apps too, so closing an app doesn't flash another wallpaper -->
+    <!-- puts the SONA wallpaper behind apps too, so closing an app doesn't flash another wallpaper -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <!-- Only the apps a home screen needs to see: launchable apps, widget providers, and the
@@ -70,7 +70,7 @@
             </intent-filter>
         </activity>
 
-        <!-- "Mango OS" icon in One UI's app drawer: opens the Mango home screen to try it -->
+        <!-- "SONA" icon in One UI's app drawer: opens the SONA home screen to try it -->
         <activity-alias
             android:name=".MangoHome"
             android:exported="true"
@@ -147,7 +147,7 @@
                 android:resource="@xml/island_service" />
         </service>
 
-        <!-- Quick Settings tile: one tap to switch between Mango and One UI Home -->
+        <!-- Quick Settings tile: one tap to switch between SONA and One UI Home -->
         <service
             android:name=".tile.SwitchHomeTile"
             android:exported="true"

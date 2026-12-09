@@ -27,6 +27,14 @@ object Prefs {
             if (sp.getString("wallpaper", null) == "lagoon") e.putString("wallpaper", "liquid")
             e.apply()
         }
+        // 2.0 (SONA): a clean new look. Glass icons, frosted panels, the Eclipse wallpaper and the dot clock (once)
+        if (!sp.getBoolean("look20", false)) {
+            val e = sp.edit().putBoolean("look20", true)
+            if (sp.getString("iconStyle", "clear") in setOf("clear", "colorful")) e.putString("iconStyle", "sona")
+            if (sp.getString("wallpaper", "liquid") == "liquid") e.putString("wallpaper", "eclipse")
+            if (sp.getString("lockClock", "glass") == "glass") e.putString("lockClock", "dots")
+            e.apply()
+        }
     }
 
     fun listen(l: (String) -> Unit) { listeners.add(l) }
@@ -34,8 +42,10 @@ object Prefs {
 
     // Look
     var appearance by str("appearance", "dark")          // dark | light | auto
-    var wallpaper by str("wallpaper", "liquid")           // built-in id ("liquid" follows Dark/Light), or custom:<stamp>
-    var iconStyle by str("iconStyle", "clear")            // colorful | dark | clear | tinted
+    var wallpaper by str("wallpaper", "eclipse")          // built-in id ("horizon"/"liquid"/"dot" follow Dark/Light), or custom:<stamp>
+    var iconStyle by str("iconStyle", "sona")             // sona | colorful | mono | dark | clear | tinted
+    var material by str("material", "frosted")            // frosted | liquid | solid
+    var accent by str("accent", "red")                    // red | orange | yellow | green | teal | blue | purple | pink | graphite
     var tintColor by int("tintColor", 0xFF64D2FF.toInt())
     var uiScale by float("uiScale", 1f)
     var iconScale by float("iconScale", 1f)
@@ -64,7 +74,7 @@ object Prefs {
 
     // Lock screen
     var lockEnabled by bool("lockEnabled", false)
-    var lockClock by str("lockClock", "glass")            // glass | bold | thin
+    var lockClock by str("lockClock", "dots")             // dots | glass | bold | thin
     var lockWidgets by bool("lockWidgets", true)
     var lockNotifs by bool("lockNotifs", true)
     var lockPreviews by str("lockPreviews", "always")     // always | unlocked | never
@@ -94,6 +104,10 @@ object Prefs {
     var islandFlashlight by bool("islandFlashlight", true)
     var islandRecording by bool("islandRecording", true)
     var islandUnlock by bool("islandUnlock", true)
+    /** Long-press the resting island: time, battery and quick actions. Swipe down on it: notifications. */
+    var islandHub by bool("islandHub", true)
+    /** A dotted progress line around the island's edge (downloads, music, charging). */
+    var islandRing by bool("islandRing", true)
 
     // Weather
     /** true = Automatic (the time zone's city, no location permission needed). */

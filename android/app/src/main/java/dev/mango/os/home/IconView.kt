@@ -227,7 +227,7 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
             labelPaint.clearShadowLayer()
         } else {
             labelPaint.color = Color.WHITE
-            labelPaint.setShadowLayer(3.dp, 0f, 0.6f.dp, 0x66000000)
+            labelPaint.setShadowLayer(4.dp, 0f, 0.8f.dp, 0x99000000.toInt())
         }
         if (shownFor !== label || shownWidth != width) {
             shown = TextUtils.ellipsize(label, labelPaint, width - 4.dp, TextUtils.TruncateAt.END)

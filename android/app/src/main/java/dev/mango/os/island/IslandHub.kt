@@ -106,7 +106,18 @@ object IslandHub {
     /** Live activities to show, best first (snoozed ones and the app you're in are left out). */
     fun shown(): List<Live> = lives.values
         .filter { allowed(it.kind) && (snoozed[it.id]?.let { at -> it.updated > at } ?: true) && it.pkg != foregroundPkg }
-        .sortedWith(compareByDescending<Live> { it.priority }.thenByDescending { it.updated })
+        .sortedWith(compareByDescending<Live> { if (it.id == front && it.priority < 100) 99 else it.priority }.thenByDescending { it.updated })
+
+    /** The activity you swiped to: it stays in front of the others until it ends. */
+    private var front: String? = null
+
+    /** Swipe on the island with two activities: the other one comes to the front. */
+    fun cycle() {
+        val list = shown()
+        if (list.size < 2) return
+        front = list[1].id
+        changed()
+    }
 
     private fun allowed(k: Kind) = when (k) {
         Kind.CALL -> Prefs.islandCalls
@@ -193,6 +204,7 @@ object IslandHub {
     }
 
     fun removeLive(id: String) {
+        if (front == id) front = null
         if (lives.remove(id) != null) changed()
     }
 

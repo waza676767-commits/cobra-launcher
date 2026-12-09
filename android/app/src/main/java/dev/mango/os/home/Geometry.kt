@@ -128,7 +128,7 @@ object HomeSwitch {
         false
     }
 
-    /** Shows the system "Set Mango as default home app?" sheet (or the picker if that's unavailable). */
+    /** Shows the system "Set SONA as default home app?" sheet (or the picker if that's unavailable). */
     fun makeDefault(a: Activity) {
         val rm = a.getSystemService(RoleManager::class.java)
         if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {

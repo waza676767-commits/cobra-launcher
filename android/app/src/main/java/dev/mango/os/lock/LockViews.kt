@@ -85,6 +85,19 @@ class ClockView(ctx: Context) : View(ctx) {
                 c.drawText(time, width / 2f, base, tp)
                 tp.clearShadowLayer()
             }
+            "dots" -> {
+                // dot-matrix digits, the colon in the accent colour
+                val pitch = clockSize * 0.72f / 7f
+                val top = base - clockSize * 0.72f
+                val col = if (ink) 0xF21C1C1E.toInt() else Color.WHITE
+                val w = dev.mango.os.gfx.DotMatrix.width(time, pitch)
+                var x = width / 2f - w / 2f
+                for (ch in time) {
+                    val s = ch.toString()
+                    dev.mango.os.gfx.DotMatrix.draw(c, s, x, top, pitch, if (ch == ':') Theme.accent else col, 0.84f)
+                    x += dev.mango.os.gfx.DotMatrix.width(s, pitch) + pitch
+                }
+            }
             else -> glassText(c, time, base)
         }
     }

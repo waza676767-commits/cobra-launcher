@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mango OS</string>
-    <string name="settings_name">Mango Settings</string>
+    <string name="app_name">SONA</string>
+    <string name="settings_name">SONA Control</string>
     <string name="tile_label">Switch Home</string>
-    <string name="island_service_label">Mango Dynamic Island</string>
+    <string name="island_service_label">SONA Dynamic Island</string>
     <string name="island_service_summary">Shows calls, music, timers and alerts around the camera</string>
     <string name="island_service_description">Draws the Dynamic Island around the front camera: calls, music, timers, navigation, downloads, messages, Silent / Focus / charging alerts and more. It only learns which app is open (so that app\'s own activity isn\'t shown twice). It does not read what is on your screen, and nothing leaves your phone.</string>
 </resources>

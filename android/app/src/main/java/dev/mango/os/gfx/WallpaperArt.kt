@@ -41,14 +41,52 @@ object WallpaperArt {
         val count: Int = 7,
         val length: Float = 0.82f,   // of screen height
         val width: Float = 0.30f,    // of screen width
-        val light: Boolean = false
+        val light: Boolean = false,
+        /** A picture shipped with the app (drawable id) instead of a painted one. */
+        val photo: Int = 0
     )
 
     private fun c(hex: Long) = hex.toInt()
 
+    /** Set at startup: the photo wallpapers are app resources. */
+    var resources: android.content.res.Resources? = null
+
     val all = listOf(
-        // placeholder: find("liquid") picks Obsidian or Pearl for the current appearance
+        // SONA's own pictures, monochrome
+        Spec("eclipse", "Eclipse", 0, 0, emptyList(), "photo", intArrayOf(), photo = dev.mango.os.R.drawable.wall_eclipse),
+        Spec("silk", "Silk", 0, 0, emptyList(), "photo", intArrayOf(), photo = dev.mango.os.R.drawable.wall_silk),
+        Spec("prism", "Prism", 0, 0, emptyList(), "photo", intArrayOf(), photo = dev.mango.os.R.drawable.wall_prism),
+        Spec("mist", "Mist", 0, 0, emptyList(), "photo", intArrayOf(), photo = dev.mango.os.R.drawable.wall_mist),
+        // placeholders: find("horizon") picks Horizon Dark or Horizon Light for the current appearance, and so on
+        Spec("horizon", "Horizon", 0, 0, emptyList(), "none", intArrayOf()),
+        Spec("dot", "Dot", 0, 0, emptyList(), "none", intArrayOf()),
         Spec("liquid", "Liquid", 0, 0, emptyList(), "none", intArrayOf()),
+        Spec(
+            "horizon-dark", "Horizon", c(0xFF050507), c(0xFF0B0A10),
+            listOf(
+                Blob(0.1f, 0.12f, 0.7f, c(0xFF3A2BD8), 0.42f),
+                Blob(0.95f, 0.3f, 0.5f, c(0xFFB0201A), 0.22f)
+            ),
+            "horizon", intArrayOf(c(0xFFFF3B1F), c(0xFFFF8A3A), c(0xFF050506)),
+            originX = 0.5f, originY = 1.33f, length = 0.62f
+        ),
+        Spec(
+            "horizon-light", "Horizon", c(0xFFFBF8F6), c(0xFFF3EEEC),
+            listOf(Blob(0.1f, 0.12f, 0.7f, c(0xFFC9B8FF), 0.6f)),
+            "horizon", intArrayOf(c(0xFFFF9C7A), c(0xFFFFB88A), c(0xFFF6F1EE)),
+            originX = 0.5f, originY = 1.33f, length = 0.62f, light = true
+        ),
+        Spec(
+            "dot-dark", "Dot", c(0xFF0B0B0C), c(0xFF060607),
+            listOf(Blob(0.5f, 0.3f, 0.9f, c(0xFF2A2A2E), 0.5f)),
+            "dots", intArrayOf(c(0xFFFFFFFF), c(0xFFFF3B30))
+        ),
+        Spec(
+            "dot-light", "Dot", c(0xFFF2F2F3), c(0xFFE7E7E9),
+            listOf(Blob(0.5f, 0.3f, 0.9f, c(0xFFFFFFFF), 0.8f)),
+            "dots", intArrayOf(c(0xFF000000), c(0xFFE0302A)),
+            light = true
+        ),
         Spec(
             "obsidian", "Obsidian", c(0xFF09090C), c(0xFF111115),
             listOf(
@@ -78,7 +116,7 @@ object WallpaperArt {
             "petals", intArrayOf(c(0xFF2A6BFF), c(0xFF00B3FF), c(0xFF24E0D0), c(0xFF5A8CFF), c(0xFF3FD0FF))
         ),
         Spec(
-            "mango", "Mango", c(0xFF240B02), c(0xFF4A1802),
+            "mango", "Citrus", c(0xFF240B02), c(0xFF4A1802),
             listOf(
                 Blob(0.15f, 0.15f, 0.7f, c(0xFFFF8A00), 0.65f),
                 Blob(0.9f, 0.45f, 0.6f, c(0xFFFFC400), 0.5f),
@@ -153,11 +191,26 @@ object WallpaperArt {
     )
 
     /** The wallpaper actually painted for [id]: "liquid" follows Dark / Light mode. */
-    fun resolve(id: String): String = if (id == "liquid") (if (dev.mango.os.core.Theme.dark) "obsidian" else "pearl") else id
+    fun resolve(id: String): String {
+        val dark = dev.mango.os.core.Theme.dark
+        return when (id) {
+            "liquid" -> if (dark) "obsidian" else "pearl"
+            "horizon" -> if (dark) "horizon-dark" else "horizon-light"
+            "dot" -> if (dark) "dot-dark" else "dot-light"
+            else -> id
+        }
+    }
 
-    fun find(id: String): Spec = resolve(id).let { r -> all.firstOrNull { it.id == r && it.id != "liquid" } } ?: all[1]
+    /** Ids that follow Dark / Light mode (the picker shows these instead of their two halves). */
+    val adaptive = setOf("horizon", "dot", "liquid")
+    private val halves = setOf("horizon-dark", "horizon-light", "dot-dark", "dot-light", "obsidian", "pearl")
+    /** What the wallpaper picker lists. */
+    val pickable get() = all.filter { it.id !in halves }
+
+    fun find(id: String): Spec = resolve(id).let { r -> all.firstOrNull { it.id == r && it.id !in adaptive } } ?: all.first { it.id == "eclipse" }
 
     fun render(spec: Spec, w: Int, h: Int): Bitmap {
+        if (spec.photo != 0) photo(spec.photo, w, h)?.let { return it }
         val s = w / 1080f
         // 1. soft colour field, painted small and scaled up (cheap, and naturally smooth)
         val sw = max(24, w / 6)
@@ -189,6 +242,8 @@ object WallpaperArt {
             "petals" -> petals(c, spec, w, h, s, rnd)
             "waves" -> waves(c, spec, w, h, s, rnd)
             "orbs" -> orbs(c, spec, w, h, s)
+            "horizon" -> horizon(c, spec, w, h)
+            "dots" -> dots(c, spec, w, h, s)
         }
         grain(c, w, h, spec.light, rnd)
         return out
@@ -337,6 +392,93 @@ object WallpaperArt {
         val g = Color.green(c) + ((255 - Color.green(c)) * t).toInt()
         val b = Color.blue(c) + ((255 - Color.blue(c)) * t).toInt()
         return Color.rgb(r, g, b)
+    }
+
+    /**
+     * A planet's edge at the bottom of the screen with its atmosphere glowing above it:
+     * a wide coloured halo, a brighter band and a thin white rim, then the dark body with a faint
+     * inner light. palette = [halo, band, body].
+     */
+    private fun horizon(c: Canvas, spec: Spec, w: Int, h: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cx = w * spec.originX
+        val cy = h * spec.originY
+        val r = h * spec.length
+        fun halo(width: Float, col: Int, alpha: Float) {
+            val span = 2.6f
+            val outer = r + width * span
+            val n = 12
+            val cols = IntArray(n + 2)
+            val pos = FloatArray(n + 2)
+            cols[0] = argb(0f, col)
+            for (i in 0..n) {
+                val x = i * span / n
+                pos[i + 1] = (r + x * width) / outer
+                cols[i + 1] = argb(alpha * kotlin.math.exp(-x * x), col)
+            }
+            p.shader = RadialGradient(cx, cy, outer, cols, pos, Shader.TileMode.CLAMP)
+            c.drawCircle(cx, cy, outer, p)
+        }
+        halo(h * 0.16f, spec.palette[0], if (spec.light) 0.5f else 0.55f)
+        halo(h * 0.05f, spec.palette[1], 0.75f)
+        halo(h * 0.012f, Color.WHITE, if (spec.light) 0.8f else 0.55f)
+        // the body, lit faintly along its edge
+        val body = spec.palette[2]
+        val iw = h * 0.03f
+        val n = 8
+        val cols = IntArray(n + 2)
+        val pos = FloatArray(n + 2)
+        cols[0] = body
+        pos[0] = 0f
+        for (i in 0..n) {
+            val x = (n - i) * 2.2f / n
+            pos[i + 1] = ((r - x * iw) / r).coerceIn(0f, 1f)
+            cols[i + 1] = dev.mango.os.core.blendColors(body, spec.palette[1], 0.5f * kotlin.math.exp(-x * x))
+        }
+        p.shader = RadialGradient(cx, cy, r, cols, pos, Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, r, p)
+        p.shader = null
+    }
+
+    /** A fine grid of dots that fades out from the top, with one signal-red dot. */
+    private fun dots(c: Canvas, spec: Spec, w: Int, h: Int, s: Float) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val pitch = 27f * s
+        val r = 2.6f * s
+        val ink = spec.palette[0]
+        val cols = (w / pitch).toInt() + 1
+        val rows = (h / pitch).toInt() + 1
+        val ox = (w - (cols - 1) * pitch) / 2f
+        for (j in 0 until rows) for (i in 0 until cols) {
+            val x = ox + i * pitch
+            val y = j * pitch + pitch / 2f
+            val dx = (x / w - 0.5f) * 1.2f
+            val dy = y / h - 0.22f
+            val f = (1f - kotlin.math.sqrt(dx * dx + dy * dy) / 0.95f).coerceIn(0f, 1f)
+            val a = (if (spec.light) 0.16f else 0.13f) * (0.18f + 0.82f * f * f)
+            if (a < 0.01f) continue
+            p.color = argb(a, ink)
+            c.drawCircle(x, y, r, p)
+        }
+        // the one red dot, top right, Nothing style
+        p.color = spec.palette[1]
+        c.drawCircle(ox + (cols - 3) * pitch, 5 * pitch + pitch / 2f, r * 2.2f, p)
+    }
+
+    /** A shipped picture, scaled to cover the screen and centred. */
+    private fun photo(id: Int, w: Int, h: Int): Bitmap? {
+        val res = resources ?: return null
+        val o = android.graphics.BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val src = android.graphics.BitmapFactory.decodeResource(res, id, o) ?: return null
+        val k = max(w / src.width.toFloat(), h / src.height.toFloat())
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val m = Matrix()
+        m.setScale(k, k)
+        m.postTranslate((w - src.width * k) / 2f, (h - src.height * k) / 2f)
+        c.drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        src.recycle()
+        return out
     }
 
     /** A whisper of film grain so smooth gradients don't band on the AMOLED panel. */

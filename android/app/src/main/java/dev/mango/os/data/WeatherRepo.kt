@@ -111,7 +111,7 @@ object WeatherRepo {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 8000
         c.readTimeout = 8000
-        c.setRequestProperty("User-Agent", "MangoOS/1.0")
+        c.setRequestProperty("User-Agent", "SONA/2.0")
         try {
             return c.inputStream.bufferedReader().use { it.readText() }
         } finally {

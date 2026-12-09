@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The SONA "S" logo, traced from the artwork, in a 108×108 adaptive-icon viewport. -->
+    <string name="logo_path" translatable="false">M31.12,56.95L65.56,31.06L65.56,45.16L59.89,49.55L59.89,42.50L48.34,51.17L76.88,51.17L42.56,76.94L42.56,62.73L48.22,58.45L48.22,65.62L59.78,56.95Z</string>
+</resources>

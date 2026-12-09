@@ -76,6 +76,9 @@ object Theme {
     var reduceTransparency = false
     var reduceMotion = false
     var animSpeed = 1f
+    /** frosted (clean blur, default) | liquid (refracting glass) | solid. */
+    var material = "frosted"
+    val liquid get() = material == "liquid" && !reduceTransparency
 
     fun update(ctx: Context) {
         dark = when (Prefs.appearance) {
@@ -89,12 +92,35 @@ object Theme {
         // a touch quicker than 1:1 everywhere: springs settle sooner and fades are shorter
         animSpeed = Prefs.animSpeed * 1.18f
         Ui.scale = Prefs.uiScale
+        material = Prefs.material
+        if (material == "solid") reduceTransparency = true
+        accentId = Prefs.accent
     }
+
+    var accentId = "red"
+
+    /** Accent colours (Dark, Light). Red is the default: a Nothing-style signal colour on monochrome. */
+    val accents = linkedMapOf(
+        "red" to (0xFFFF453A.toInt() to 0xFFE0302A.toInt()),
+        "orange" to (0xFFFF9F0A.toInt() to 0xFFFF8A00.toInt()),
+        "yellow" to (0xFFFFD60A.toInt() to 0xFFE0A800.toInt()),
+        "green" to (0xFF30D158.toInt() to 0xFF28B14C.toInt()),
+        "teal" to (0xFF40C8E0.toInt() to 0xFF1E9DB5.toInt()),
+        "blue" to (0xFF0A84FF.toInt() to 0xFF007AFF.toInt()),
+        "purple" to (0xFFBF5AF2.toInt() to 0xFFA344D6.toInt()),
+        "pink" to (0xFFFF375F.toInt() to 0xFFE6244E.toInt()),
+        "graphite" to (0xFFAEAEB2.toInt() to 0xFF6E6E73.toInt())
+    )
+
+    fun accentOf(id: String, dark: Boolean = this.dark): Int = (accents[id] ?: accents.getValue("red")).let { if (dark) it.first else it.second }
 
     val text: Int get() = if (dark) Color.WHITE else Color.BLACK
     val text2: Int get() = if (dark) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
     val text3: Int get() = if (dark) 0x4DEBEBF5 else 0x4D3C3C43
-    val accent: Int get() = if (dark) 0xFF0A84FF.toInt() else 0xFF007AFF.toInt()
+    val accent: Int get() = accentOf(accentId)
+    /** Text/glyphs drawn on an accent fill. */
+    val onAccent: Int get() = if (accentId == "yellow" || (accentId == "graphite" && dark)) Color.BLACK else Color.WHITE
+    val blue: Int get() = if (dark) 0xFF0A84FF.toInt() else 0xFF007AFF.toInt()
     val red: Int get() = if (dark) 0xFFFF453A.toInt() else 0xFFFF3B30.toInt()
     val green: Int get() = if (dark) 0xFF30D158.toInt() else 0xFF34C759.toInt()
     val orange: Int get() = if (dark) 0xFFFF9F0A.toInt() else 0xFFFF9500.toInt()

@@ -122,6 +122,10 @@ class HomeActivity : Activity() {
         window.setDecorFitsSystemWindows(false)
         geo.loadPrefs()
         layout = HomeLayout.load(this) ?: DefaultLayout.build(this, geo.cols, geo.rows).also { saveNow(it) }
+        if (!Prefs.sp.getBoolean("layout20", false)) {
+            Prefs.sp.edit().putBoolean("layout20", true).apply()
+            if (DefaultLayout.upgrade(layout)) saveNow(layout)
+        }
         syncAppsWithLayout()
         drag = DragController(this)
         widgetHost = AppWidgetHost(applicationContext, 0xA0A)
@@ -255,8 +259,8 @@ class HomeActivity : Activity() {
             val pv = launchPivot
             content.pivotX = pv?.x ?: (content.width / 2f)
             content.pivotY = pv?.y ?: (content.height / 2f)
-            if (content.scaleX < 1.01f) { content.scaleX = 1.1f; content.scaleY = 1.1f; content.alpha = 0.5f }
-            content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Ui.ms(520)).setInterpolator(Ui.springySoft).withLayer().start()
+            if (content.scaleX < 1.01f) { content.scaleX = 1.06f; content.scaleY = 1.06f; content.alpha = 0.9f }
+            content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Ui.ms(460)).setInterpolator(Ui.springySoft).withLayer().start()
             if (dev.mango.os.core.MotionBlur.enabled) {
                 // zoom blur that clears as the icons settle
                 val a = android.animation.ValueAnimator.ofFloat(1f, 0f)
@@ -289,7 +293,8 @@ class HomeActivity : Activity() {
         content.animate().cancel()
         content.pivotX = px
         content.pivotY = py
-        content.animate().scaleX(1.1f).scaleY(1.1f).alpha(0.5f).setDuration(Ui.ms(340)).setInterpolator(Ui.easeOut).withLayer().start()
+        // a gentle push towards the icon; the app itself grows out of it on top
+        content.animate().scaleX(1.06f).scaleY(1.06f).alpha(0.9f).setDuration(Ui.ms(300)).setInterpolator(Ui.easeOut).withLayer().start()
         // if nothing actually opened (we're still in front), come back
         root.postDelayed({
             if (resumed && launchPivot != null) {
@@ -321,12 +326,12 @@ class HomeActivity : Activity() {
             val vy = loc[1] - cl[1] + v.height / 2f - cy
             val d = kotlin.math.hypot(vx, vy) / maxD
             v.animate().cancel()
-            v.translationX = vx * 0.22f
-            v.translationY = vy * 0.22f
-            v.scaleX = 1.18f; v.scaleY = 1.18f
+            v.translationX = vx * 0.12f
+            v.translationY = vy * 0.12f
+            v.scaleX = 1.1f; v.scaleY = 1.1f
             v.alpha = 0f
             v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
-                .setStartDelay(Ui.ms((d * 110).toLong())).setDuration(Ui.ms(560)).setInterpolator(Ui.springy)
+                .setStartDelay(Ui.ms((d * 80).toLong())).setDuration(Ui.ms(480)).setInterpolator(Ui.springySoft)
                 .withEndAction { v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f }
                 .start()
         }
@@ -381,7 +386,7 @@ class HomeActivity : Activity() {
             HomeSwitch.REQ_ROLE -> {
                 updateBanner()
                 Backdrop.syncSystem(this)
-                if (HomeSwitch.isDefault(this)) Toast.makeText(this, "Mango OS is now your Home Screen", Toast.LENGTH_SHORT).show()
+                if (HomeSwitch.isDefault(this)) Toast.makeText(this, "SONA is now your Home Screen", Toast.LENGTH_SHORT).show()
             }
             REQ_BIND -> {
                 val info = pendingWidgetInfo
@@ -540,7 +545,8 @@ class HomeActivity : Activity() {
 
     private val rebuildKeys = setOf(
         "appearance", "wallpaper", "iconStyle", "tintColor", "uiScale", "iconScale", "columns", "rows", "labels",
-        "dock", "dockCount", "searchPill", "badges", "reduceMotion", "reduceTransparency", "autoLowPower", "animSpeed", "hidden"
+        "dock", "dockCount", "searchPill", "badges", "reduceMotion", "reduceTransparency", "autoLowPower", "animSpeed", "hidden",
+        "material", "accent", "homeStyle"
     )
 
     private val onPref: (String) -> Unit = { key ->
@@ -834,7 +840,7 @@ class HomeActivity : Activity() {
                 if (e != null && (!e.isSystem || e.isUpdatedSystem)) actions.add(MangoDialog.Action("Uninstall App", MangoDialog.Style.DESTRUCTIVE) { AppRepository.uninstall(this, item.key) })
                 actions.add(MangoDialog.Action("Hide from Home Screen") { hideApp(item.key) })
                 actions.add(MangoDialog.Action("Cancel", MangoDialog.Style.BOLD))
-                MangoDialog.show(this, "Remove “$name”?", "Hidden apps stay installed. Find them with Search or in Mango Settings › Hidden Apps.", actions)
+                MangoDialog.show(this, "Remove “$name”?", "Hidden apps stay installed. Find them with Search or in SONA Control › Hidden Apps.", actions)
             }
             is FolderItem -> MangoDialog.show(this, "Remove “${item.name}”?", "The apps inside go back onto the Home Screen.", listOf(
                 MangoDialog.Action("Cancel"),
@@ -850,7 +856,7 @@ class HomeActivity : Activity() {
     /** Opens Mathy on this app; if Mathy isn't installed, offers to get it. */
     fun changeLook(key: String) {
         if (Overrides.edit(this, key)) return
-        MangoDialog.show(this, "Get Mathy", "Custom icons and names are made in Mathy, Mango OS's companion app (the blue book icon). Install it once, then come back here.", listOf(
+        MangoDialog.show(this, "Get Mathy", "Custom icons and names are made in Mathy, SONA's companion app (the blue book icon). Install it once, then come back here.", listOf(
             MangoDialog.Action("Cancel"),
             MangoDialog.Action("Download", MangoDialog.Style.BOLD) {
                 try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(MATHY_URL))) } catch (e: Exception) {}
@@ -1172,7 +1178,7 @@ class HomeActivity : Activity() {
         banner = null
     }
 
-    /** "Make Mango OS your Home Screen" card, shown while One UI Home is still the default. */
+    /** "Make SONA your Home Screen" card, shown while One UI Home is still the default. */
     @SuppressLint("ViewConstructor")
     class SetupBanner(private val home: HomeActivity) : View(home), HasGlass {
         private val glass = GlassPainter(heavy = true)
@@ -1185,7 +1191,7 @@ class HomeActivity : Activity() {
             val m = 12.dp
             val l = m; val r = width - m; val t = 0f; val b = height.toFloat()
             glass.drawRoundRect(c, this, l, t, r, b, 24.dp)
-            Glyphs.draw(c, Glyph.MANGO, l + 30.dp, b / 2f, 26.dp, Theme.text, 2.2f)
+            Glyphs.draw(c, Glyph.LOGO, l + 30.dp, b / 2f, 26.dp, Theme.text, 2.2f)
             btn.set(r - 104.dp, b / 2f - 17.dp, r - 40.dp, b / 2f + 17.dp)
             // both lines stop before the Set button
             val tx = l + 54.dp
@@ -1197,11 +1203,11 @@ class HomeActivity : Activity() {
             tp.color = Theme.text
             tp.textSize = 15.dp
             tp.typeface = Ui.font(600)
-            line("Make Mango OS your Home Screen", b / 2f - 3.dp)
+            line("Make SONA your Home Screen", b / 2f - 3.dp)
             tp.color = Theme.text2
             tp.textSize = 12.5f.dp
             tp.typeface = Ui.font(400)
-            line("Switch back anytime in Mango Settings", b / 2f + 15.dp)
+            line("Switch back anytime in SONA Control", b / 2f + 15.dp)
             fill.color = Theme.accent
             c.drawRoundRect(btn, 17.dp, 17.dp, fill)
             tp.color = android.graphics.Color.WHITE

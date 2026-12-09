@@ -260,7 +260,7 @@ class DockView(val home: HomeActivity) : ViewGroup(home), DropContainer, HasGlas
     }
 
     override fun onDraw(c: Canvas) {
-        val r = height * 0.42f
+        val r = height / 2f
         glass.drawRoundRect(c, this, 0f, 0f, width.toFloat(), height.toFloat(), r)
     }
 

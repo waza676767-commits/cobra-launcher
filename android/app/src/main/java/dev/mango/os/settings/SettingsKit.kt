@@ -187,9 +187,24 @@ class RowIcon(ctx: Context, private val glyph: Glyph, private val color: Int) : 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(30.dpi, 30.dpi)
     override fun onDraw(c: Canvas) {
         r.set(0f, 0f, width.toFloat(), height.toFloat())
-        p.color = color
+        if (dev.mango.os.core.Prefs.iconStyle == "colorful") {
+            p.color = color
+            c.drawRoundRect(r, 8.dp, 8.dp, p)
+            Glyphs.draw(c, glyph, width / 2f, height / 2f, width * 0.62f, Color.WHITE, 2.2f)
+            return
+        }
+        // SONA: a small tile of black glass with a white symbol, like the app icons
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, r.bottom, 0xFF2E2E31.toInt(), 0xFF0A0A0B.toInt(), android.graphics.Shader.TileMode.CLAMP)
         c.drawRoundRect(r, 8.dp, 8.dp, p)
-        Glyphs.draw(c, glyph, width / 2f, height / 2f, width * 0.62f, Color.WHITE, 2.2f)
+        p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.dp
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, r.bottom, 0x73FFFFFF, 0x14FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+        r.inset(0.5f.dp, 0.5f.dp)
+        c.drawRoundRect(r, 7.5f.dp, 7.5f.dp, p)
+        p.shader = null
+        p.style = Paint.Style.FILL
+        Glyphs.draw(c, glyph, width / 2f, height / 2f, width * 0.58f, 0xFFF2F2F4.toInt(), 2.1f)
     }
 }
 

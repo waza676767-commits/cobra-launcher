@@ -23,8 +23,8 @@ import dev.mango.os.data.AppRepository
 import java.util.concurrent.Executors
 
 /**
- * Turns app icons into Mango icons: squircle mask plus one of four looks
- * (Colourful, Dark, Clear glass, Tinted). Rendered off the main thread, cached in memory.
+ * Turns app icons into SONA icons: squircle mask plus one of the looks
+ * (SONA glass, Original, Mono, Dark, Clear glass, Tinted). Rendered off the main thread, cached in memory.
  */
 object IconFactory {
     var size = 0
@@ -67,7 +67,7 @@ object IconFactory {
     val isClear get() = style.startsWith("clear")
 
     /** Clear icons get dark glyphs in Light mode (white ones on frosted white glass would be hard to read). */
-    fun styleFor(style: String) = if (style == "clear" && !dev.mango.os.core.Theme.dark) "clear-light" else style
+    fun styleFor(style: String) = if ((style == "clear" || style == "mono") && !dev.mango.os.core.Theme.dark) "$style-light" else style
 
     fun peek(key: String): Bitmap? = cache.get(key)
 
@@ -140,6 +140,13 @@ object IconFactory {
                 darkBackground(c, s)
                 if (adaptive != null) layer(c, adaptive.foreground, s, o) else legacy(c, d, s, onDark = true)
             }
+            "sona" -> sonaGlass(c, d, s, o)
+            "mono", "mono-light" -> {
+                // monochrome, Nothing style: one ink colour on a plain graphite (or paper) tile
+                val light = style == "mono-light"
+                c.drawColor(if (light) 0xFFF3F3F4.toInt() else 0xFF1B1B1D.toInt())
+                glyph(c, d, s, o, if (light) 0xFF141416.toInt() else 0xFFF2F2F2.toInt(), keepShade = false)
+            }
             "tinted" -> {
                 darkBackground(c, s)
                 glyph(c, d, s, o, tint, keepShade = true)
@@ -172,9 +179,87 @@ object IconFactory {
         p.shader = BitmapShader(content, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         val path = Squircle.path(s.toFloat())
         oc.drawPath(path, p)
-        if (!style.startsWith("clear")) gloss(oc, path, s)
+        if (style == "sona") glassRim(oc, s)
+        else if (!style.startsWith("clear")) gloss(oc, path, s)
         content.recycle()
         return out
+    }
+
+    /**
+     * SONA glass: a slab of black glass lit from above, with the app's symbol as frosted white
+     * glass on it: bright along its top-left edges, a warm glint of refracted light on the
+     * bottom-right ones, a soft glow around it and a faint second layer behind for depth.
+     */
+    private fun sonaGlass(c: Canvas, d: Drawable, s: Int, o: Int) {
+        val sf = s.toFloat()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, sf, intArrayOf(0xFF2B2B2E.toInt(), 0xFF121214.toInt(), 0xFF050506.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, sf, sf, p)
+        p.shader = android.graphics.RadialGradient(sf / 2f, -sf * 0.15f, sf * 0.85f, intArrayOf(0x1FFFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, sf, sf, p)
+        p.shader = null
+        // the symbol, as an alpha mask
+        val g = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val gc = Canvas(g)
+        gc.save()
+        gc.scale(0.9f, 0.9f, sf / 2f, sf / 2f)
+        glyph(gc, d, s, o, Color.WHITE, keepShade = false)
+        gc.restore()
+        val a = g.extractAlpha()
+        g.recycle()
+        // soft glow and a faint layer behind
+        p.maskFilter = android.graphics.BlurMaskFilter(sf * 0.06f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        p.color = 0x2EFFFFFF
+        c.drawBitmap(a, 0f, 0f, p)
+        p.maskFilter = android.graphics.BlurMaskFilter(sf * 0.012f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        p.color = 0x59808086
+        c.drawBitmap(a, -sf * 0.045f, sf * 0.012f, p)
+        p.maskFilter = null
+        // frosted body: bright at the top left, cooler grey at the bottom right
+        p.color = Color.WHITE
+        p.shader = android.graphics.LinearGradient(sf * 0.25f, sf * 0.2f, sf * 0.75f, sf * 0.85f,
+            intArrayOf(0xFFFFFFFF.toInt(), 0xFFE6E6E8.toInt(), 0xFFA9A9AE.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        c.drawBitmap(a, 0f, 0f, p)
+        p.shader = null
+        // edge light: the mask minus itself nudged down-right leaves a sliver on the top-left edges
+        fun sliver(dx: Float, dy: Float, color: Int, blur: Float, alpha: Int) {
+            val e = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+            val ec = Canvas(e)
+            val ep = Paint(Paint.ANTI_ALIAS_FLAG)
+            ep.color = color
+            ec.drawBitmap(a, 0f, 0f, ep)
+            ep.xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            ec.drawBitmap(a, dx, dy, ep)
+            val q = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            if (blur > 0f) q.maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            q.alpha = alpha
+            if (blur > 0f) { q.color = color; c.drawBitmap(e.extractAlpha(), 0f, 0f, q) } else c.drawBitmap(e, 0f, 0f, q)
+            e.recycle()
+        }
+        sliver(sf * 0.014f, sf * 0.014f, Color.WHITE, 0f, 235)
+        sliver(-sf * 0.018f, -sf * 0.014f, 0xFFC9925A.toInt(), sf * 0.01f, 95)
+        a.recycle()
+    }
+
+    /** The tile's glass edge: a bright bevel at the top fading down the sides, a dark line inside it. */
+    private fun glassRim(c: Canvas, s: Int) {
+        val sf = s.toFloat()
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG)
+        rim.style = Paint.Style.STROKE
+        rim.strokeWidth = sf * 0.024f
+        rim.shader = android.graphics.LinearGradient(0f, 0f, 0f, sf,
+            intArrayOf(0x8CFFFFFF.toInt(), 0x24FFFFFF, 0x14FFFFFF, 0x38FFFFFF), floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
+        val i1 = rim.strokeWidth / 2f
+        val p1 = Path()
+        Squircle.into(p1, i1, i1, sf - i1 * 2)
+        c.drawPath(p1, rim)
+        rim.shader = null
+        rim.strokeWidth = sf * 0.008f
+        rim.color = 0x73000000
+        val i2 = sf * 0.028f
+        val p2 = Path()
+        Squircle.into(p2, i2, i2, sf - i2 * 2)
+        c.drawPath(p2, rim)
     }
 
     private fun layer(c: Canvas, l: Drawable?, s: Int, o: Int) {
