@@ -26,5 +26,6 @@ class MangoApp : Application() {
         WeatherRepo.init()
         LockController.init(this)
         Backdrop.ensure(this)
+        dev.mango.os.boot.BootActivity.syncGoBack(this)
     }
 }

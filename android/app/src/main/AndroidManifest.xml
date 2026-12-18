@@ -11,6 +11,11 @@
     <!-- Only the apps a home screen needs to see: launchable apps, widget providers, and the
          default phone / messages / browser / camera for the starting dock. -->
     <queries>
+        <!-- Go Back names the other Home apps (One UI Home) it can return to -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -70,12 +75,37 @@
             </intent-filter>
         </activity>
 
-        <!-- "SONA" icon in One UI's app drawer: opens the SONA home screen to try it -->
+        <!-- BOOT screen: switches the phone to SONA (and, opened as "Go Back", back to One UI) -->
+        <activity
+            android:name=".boot.BootActivity"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:taskAffinity="dev.mango.os.boot"
+            android:theme="@style/Theme.Mango" />
+
+        <!-- "SONA" icon in One UI's app drawer: the BOOT screen (or straight home once SONA is Home) -->
         <activity-alias
             android:name=".MangoHome"
             android:exported="true"
             android:label="@string/app_name"
-            android:targetActivity=".home.HomeActivity">
+            android:targetActivity=".boot.BootActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- "Go Back" icon: only enabled while SONA is the Home Screen; returns to One UI Home -->
+        <activity-alias
+            android:name=".GoBack"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_goback"
+            android:label="@string/goback_name"
+            android:targetActivity=".boot.BootActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

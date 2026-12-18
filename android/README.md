@@ -11,8 +11,9 @@ design. It doesn't modify One UI, so you can switch between SONA and One UI Home
 2. If Samsung blocks the install, it's **Auto Blocker**: Settings › Security and privacy ›
    Auto Blocker → off, install, then turn it back on. If Google Play Protect asks, tap
    **More details › Install anyway**. Both appear for any APK that isn't from an app store.
-3. Open **SONA** from the app drawer. A short setup screen lists three switches: **Home Screen**,
-   **Notifications** and **Dynamic Island**. Each is optional, and each gets a green tick once it's on.
+3. Open **SONA** from the app drawer and press the big **BOOT** button. Android asks once
+   "Set SONA as your default home app?": tap SONA, then **Set as default**. A short setup screen
+   then lists two more switches: **Notifications** and **Dynamic Island**. Each is optional, and each gets a green tick once it's on.
    If Android says "Restricted setting", the screen shows the four taps that fix it
    (App info › ⋮ › Allow restricted settings). You only do that once.
 
@@ -27,6 +28,21 @@ A newer APK only installs over the old one if both are signed with the same key.
 `mango.jks` and its password private (they're never committed). To make GitHub builds use the key,
 add the secrets `MANGO_KEYSTORE_B64` (`base64 -w0 mango.jks`) and `MANGO_KEY_PASSWORD`. Without them,
 the workflow signs with a temporary debug key, and you'd have to uninstall before installing that build.
+
+## What's new in 2.1
+
+- **BOOT.** Opening SONA from One UI's app drawer shows one big **BOOT** button. Press it and a
+  live log scrolls past while SONA switches the phone over: it reads the device (model, Android,
+  kernel, chip, memory, screen), renders every app icon in your chosen style, loads the wallpaper
+  and home layout, turns the Dynamic Island and lock screen back on if Go Back turned them off,
+  and asks Android to make SONA the Home Screen. Then the ring opens up and you land on the new
+  Home Screen. Every line is printed after that step has actually happened.
+- **Go Back.** After a boot, a **Go Back** app appears. Press **BACK** and SONA switches off its
+  lock screen and Dynamic Island (remembering them for the next boot) and opens Android's Home app
+  list: pick One UI Home. The Go Back app then disappears; open SONA from the drawer to boot again.
+- **What it is not:** it doesn't root the phone and doesn't change One UI's own settings or other
+  apps. Android only lets an app switch the Home Screen with your confirmation, and nothing more.
+  Rooting a Galaxy A56 means unlocking the bootloader, which wipes the phone and trips Knox for good.
 
 ## What's new in 2.0
 

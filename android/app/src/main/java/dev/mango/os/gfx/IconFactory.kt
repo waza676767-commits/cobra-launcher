@@ -101,6 +101,11 @@ object IconFactory {
         return null
     }
 
+    /** Keeps an icon rendered elsewhere (the boot screen) when it matches the current look. */
+    fun offer(key: String, bmp: Bitmap, s: Int, style: String, tint: Int) {
+        if (s == size && style == this.style && tint == this.tint && cache.get(key) == null) cache.put(key, bmp)
+    }
+
     fun preload(keys: Collection<String>) {
         for (k in keys) if (cache.get(k) == null) get(k) {}
     }

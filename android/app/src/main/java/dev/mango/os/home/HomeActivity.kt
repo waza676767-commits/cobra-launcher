@@ -118,6 +118,7 @@ class HomeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        alive = true
         Theme.update(this)
         window.setDecorFitsSystemWindows(false)
         geo.loadPrefs()
@@ -188,6 +189,7 @@ class HomeActivity : Activity() {
     }
 
     override fun onDestroy() {
+        alive = false
         dev.mango.os.core.DebugSnap.detach(this, snapReceiver)
         Backdrop.unlisten(onWallpaper)
         AppRepository.unlisten(onApps)
@@ -244,6 +246,7 @@ class HomeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        dev.mango.os.boot.BootActivity.onHomeResumed(this)
         dev.mango.os.core.FrameBoost.attach(this)
         dev.mango.os.core.FrameBoost.ping()
         if (dirty) {
@@ -1235,6 +1238,8 @@ class HomeActivity : Activity() {
     companion object {
         /** Set by the lock screen when it unlocks, so the icons fly in. */
         @JvmStatic var unlockEntrance = false
+        /** True while the home screen exists (the boot screen then just steps aside to reveal it). */
+        @JvmStatic var alive = false
         const val EXTRA_ACTION = "mango.action"
         const val MATHY_URL = "https://github.com/waza676767-commits/cobra-launcher/raw/claude/samsung-a56-custom-os-at7kcn/android/apk/Mathy.apk"
         private const val REQ_BIND = 51
