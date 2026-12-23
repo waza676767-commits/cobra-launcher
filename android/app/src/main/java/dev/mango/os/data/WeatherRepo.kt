@@ -34,6 +34,11 @@ object WeatherRepo {
         private set
     var loading = false
         private set
+    /** Why the last refresh gave nothing: no city to show weather for, or no connection. */
+    var noPlace = false
+        private set
+    var offline = false
+        private set
     private val listeners = ArrayList<() -> Unit>()
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -61,13 +66,16 @@ object WeatherRepo {
         resolvePlace(app) { lat, lon, name ->
             if (lat == null || lon == null) {
                 loading = false
+                noPlace = true
                 fire()
                 return@resolvePlace
             }
+            noPlace = false
             exec.execute {
                 val w = try { fetch(lat, lon, name) } catch (e: Exception) { null }
                 main.post {
                     loading = false
+                    offline = w == null
                     if (w != null) current = w
                     fire()
                 }

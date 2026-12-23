@@ -362,7 +362,7 @@ class SettingsActivity : Activity() {
                     accessory = Badge(this@SettingsActivity, "$todo")) { dev.mango.os.home.WelcomeActivity.open(this@SettingsActivity) }, 60.dpi)
             }
         }
-        p.group(footer = "Opens Android's “Default home app” list. Pick One UI Home to go back, or SONA to come back. You can also add the “Switch Home” tile to Quick Settings.") {
+        p.group(footer = "Opens Android's “Default home app” list: pick One UI Home to go back, or SONA to come back. The Go Back app does it in one tap and also turns SONA's lock screen and Dynamic Island off until you boot again. There is also a “Switch Home” Quick Settings tile.") {
             nav("Switch Home Screen", Glyph.SWAP, indigo, if (isDefault) "SONA" else "One UI Home") { HomeSwitch.openPicker(this@SettingsActivity) }
             if (!isDefault) nav("Try SONA Now", Glyph.SPARKLES, purple, null, "Opens SONA without changing your default") {
                 startActivity(Intent(this@SettingsActivity, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -582,7 +582,7 @@ class SettingsActivity : Activity() {
 
     private fun widgets(): Page {
         val p = Page(this, "Widgets")
-        p.group(footer = "SONA has Weather, Clock, Calendar and Batteries widgets in small, medium and large sizes, and can show widgets from your other apps too. Long-press the Home Screen and tap + to add one.") {
+        p.group(footer = "SONA has Dot Clock, Weather, Music, Clock, Calendar and Batteries widgets in several sizes, and can show widgets from your other apps too. Long-press the Home Screen and tap + to add one.") {
             button("Add a Widget") { openHome("widgets") }
         }
         p.group("Weather", footer = "Weather from Open-Meteo. Updates at most every 30 minutes, and only while a weather widget is on screen. Automatic uses your time zone's city, so SONA needs no location permission.") {
@@ -591,7 +591,8 @@ class SettingsActivity : Activity() {
                 Prefs.weatherTime = 0L
                 WeatherRepo.refreshIfStale(this@SettingsActivity, force = true)
             }
-            nav("City", Glyph.CLOUD_SUN, teal, Prefs.weatherCity.ifEmpty { "Not set" }) { push("city") }
+            // picking a city switches Automatic off, so while it's on this row just offers the choice
+            nav("City", Glyph.CLOUD_SUN, teal, if (Prefs.weatherUseLocation) "Choose" else Prefs.weatherCity.ifEmpty { "Not set" }) { push("city") }
             segmented(listOf("°C", "°F"), if (Prefs.weatherUnit == "f") 1 else 0, "Units") { Prefs.weatherUnit = if (it == 1) "f" else "c" }
             button("Refresh Now") {
                 WeatherRepo.refreshIfStale(this@SettingsActivity, force = true)
@@ -837,7 +838,8 @@ class SettingsActivity : Activity() {
         p.group {
             add(MangoCard(this@SettingsActivity))
             row("Version", value = BuildConfig.VERSION_NAME)
-            row("Made for", value = "Galaxy A56 · Android 15")
+            row("Made for", value = "Galaxy A56 · tablets")
+            row("This device", value = "${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
         }
         p.group(footer = "SONA is a home screen and lock screen app. It doesn't change One UI itself, so you can switch back to One UI Home at any time and everything is exactly as it was.") {
             nav("Switch Home Screen", Glyph.SWAP, indigo) { HomeSwitch.openPicker(this@SettingsActivity) }

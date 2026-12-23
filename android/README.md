@@ -29,6 +29,21 @@ A newer APK only installs over the old one if both are signed with the same key.
 add the secrets `MANGO_KEYSTORE_B64` (`base64 -w0 mango.jks`) and `MANGO_KEY_PASSWORD`. Without them,
 the workflow signs with a temporary debug key, and you'd have to uninstall before installing that build.
 
+## What's new in 2.3
+
+Polish and fixes across the app:
+
+- **TalkBack:** app icons, folders, widgets and buttons now have names (and badge counts), so
+  the screen reader can read the Home Screen; double-tap opens an app, double-tap and hold opens
+  its menu. Lock screen Flashlight and Camera buttons are labelled too.
+- **Long-press menu** now opens below the app's name instead of covering it.
+- **Weather widget** says what's wrong instead of "Weather unavailable": "Tap to choose a city"
+  when SONA can't tell where you are, "No connection · tap to retry" when it's offline.
+- **App Library:** the Suggestions folder only appears once you've opened a few apps (before, it
+  just repeated the first apps alphabetically).
+- **Settings:** the Widgets page lists every SONA widget, the City row no longer says "Not set"
+  while Automatic is on, Switch Home Screen mentions the Go Back app, About shows this device.
+
 ## What's new in 2.2
 
 - **Tablets.** SONA now works on Android tablets and unfolded foldables (600dp and wider), upright

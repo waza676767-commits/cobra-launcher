@@ -830,7 +830,9 @@ class HomeActivity : Activity() {
                 list.add(MenuEntry("Remove Widget", Glyph.MINUS, destructive = true) { removeItem(item, c) })
             }
         }
-        popup.show(anchor, snap, list)
+        // the menu hangs below the app's name, not over it
+        val label = (v as? IconView)?.takeIf { it.showLabel && !it.inDock }?.let { geo.labelGap + geo.labelSize * 1.4f } ?: 0f
+        popup.show(anchor, snap, list, label)
     }
 
     /** Picture of a view for menus / dragging (widgets from other apps may refuse; then a blank card). */

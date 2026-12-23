@@ -68,9 +68,9 @@ object LibraryGroups {
         val all = AppRepository.apps.values.toList()
         if (all.isEmpty()) return emptyList()
         val out = ArrayList<Group>()
+        // only once there's something to suggest (an alphabetical guess just repeated "Other")
         val suggestions = Prefs.topLaunched(12).filter { AppRepository[it] != null }.take(8)
-            .ifEmpty { all.take(8).map { it.key } }
-        out.add(Group("Suggestions", suggestions))
+        if (suggestions.size >= 2) out.add(Group("Suggestions", suggestions))
         out.add(Group("Recently Added", all.sortedByDescending { it.firstInstall }.take(8).map { it.key }))
         val byCat = LinkedHashMap<String, MutableList<AppEntry>>()
         for (e in all) byCat.getOrPut(categoryOf(e)) { ArrayList() }.add(e)

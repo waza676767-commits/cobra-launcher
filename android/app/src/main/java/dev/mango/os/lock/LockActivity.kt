@@ -94,8 +94,8 @@ class LockActivity : Activity() {
             isVerticalFadingEdgeEnabled = true
             setFadingEdgeLength(28.dpi)
         }
-        torch = RoundButton(this, Glyph.FLASHLIGHT).apply { setOnClickListener { toggleTorch() } }
-        camera = RoundButton(this, Glyph.CAMERA).apply { setOnClickListener { openCamera() } }
+        torch = RoundButton(this, Glyph.FLASHLIGHT).apply { setOnClickListener { toggleTorch() }; contentDescription = "Flashlight" }
+        camera = RoundButton(this, Glyph.CAMERA).apply { setOnClickListener { openCamera() }; contentDescription = "Camera" }
 
         content.addView(clock)
         content.addView(widgets)

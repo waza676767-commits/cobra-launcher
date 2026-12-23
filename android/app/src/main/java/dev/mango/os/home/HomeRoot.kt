@@ -80,6 +80,8 @@ class EditBar(home: HomeActivity) : ViewGroup(home) {
 
     init {
         addView(add); addView(settings); addView(done)
+        add.contentDescription = "Add widget"
+        settings.contentDescription = "SONA Control"
         add.setOnClickListener { home.openWidgetPicker() }
         settings.setOnClickListener { home.openSettings(null) }
         done.setOnClickListener { home.exitEditMode() }

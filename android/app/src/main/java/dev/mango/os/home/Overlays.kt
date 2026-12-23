@@ -689,7 +689,7 @@ class PopupMenu(private val home: HomeActivity) : FrameLayout(home) {
         setOnClickListener { dismiss() }
     }
 
-    fun show(anchorInWindow: RectF, snapshot: Bitmap?, list: List<MenuEntry>) {
+    fun show(anchorInWindow: RectF, snapshot: Bitmap?, list: List<MenuEntry>, labelBelow: Float = 0f) {
         entries = list
         anchor.set(anchorInWindow)
         lifted.bmp = snapshot
@@ -698,9 +698,10 @@ class PopupMenu(private val home: HomeActivity) : FrameLayout(home) {
         val g = home.geo
         val mw = min(250.dp, g.width - 32.dp).roundToInt()
         val mh = (list.size * 48.dp).roundToInt()
-        val below = anchor.bottom + 14.dp + mh < g.height - g.insetBottom - 20.dp
+        val gap = labelBelow + 12.dp
+        val below = anchor.bottom + gap + mh < g.height - g.insetBottom - 20.dp
         val mx = (anchor.centerX() - mw / 2f).coerceIn(16.dp, g.width - 16.dp - mw)
-        val my = if (below) anchor.bottom + 14.dp else anchor.top - 14.dp - mh
+        val my = if (below) anchor.bottom + gap else anchor.top - 14.dp - mh
         (menu.layoutParams as LayoutParams).apply { width = mw; height = mh; leftMargin = mx.roundToInt(); topMargin = my.roundToInt() }
         menu.pivotX = (anchor.centerX() - mx).coerceIn(0f, mw.toFloat())
         menu.pivotY = if (below) 0f else mh.toFloat()
@@ -815,6 +816,8 @@ class PillButton(ctx: Context, private val label: String?, private val glyph: Gl
     private val glass = GlassPainter()
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val liquid = LiquidPress(this, swell = 0.1f)
+
+    init { contentDescription = label }
 
     fun preferredWidth(): Int {
         if (label == null) return 40.dpi

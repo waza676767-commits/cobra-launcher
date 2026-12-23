@@ -107,6 +107,12 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
     var showLabel = true
     var badge = 0
     var canRemove = true
+
+    init {
+        // so TalkBack offers "double-tap to open" and "double-tap and hold" (see performClick)
+        isClickable = true
+        isLongClickable = true
+    }
     override var editMode = false
         set(v) { field = v; invalidate() }
     /** 0..1 while a dragged icon hovers to make a folder. */
@@ -154,6 +160,27 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
         invalidate()
     }
 
+    /** What TalkBack reads: the name, and the badge count if there is one. */
+    protected open fun describe() {
+        contentDescription = if (badge > 0) "$label, $badge new" else label
+    }
+
+    // TalkBack: double-tap opens the app (or folder), double-tap-and-hold shows its menu.
+    // Fingers never come through here: touches are handled in onTouchEvent.
+    override fun performClick(): Boolean {
+        super.performClick()
+        if (!editMode || item is FolderItem) home.onItemClick(this)
+        return true
+    }
+
+    override fun performLongClick(): Boolean {
+        if (home.editMode) return false
+        val loc = IntArray(2)
+        getLocationOnScreen(loc)
+        home.onItemLongPress(this, loc[0] + width / 2f, loc[1] + height / 2f)
+        return true
+    }
+
     fun loadIcon() {
         val k = key ?: return
         val got = IconFactory.get(k) { b -> if (key == k) { icon = b; invalidate() } }
@@ -164,6 +191,7 @@ open class IconView(val home: HomeActivity) : View(home), HasGlass, Editable {
         val k = key ?: return
         val pkg = AppRepository[k]?.pkg
         badge = if (pkg == null || Prefs.badges == "off") 0 else home.badgeFor(pkg)
+        describe()
     }
 
     fun setFolderHover(on: Boolean) = hoverSpring.animateTo(if (on) 1f else 0f)
@@ -313,7 +341,13 @@ class FolderIconView(home: HomeActivity) : IconView(home) {
         val f = item as? FolderItem ?: return
         label = f.name
         badge = if (Prefs.badges == "off") 0 else f.apps.sumOf { a -> AppRepository[a.key]?.pkg?.let { home.badgeFor(it) } ?: 0 }
+        describe()
         invalidate()
+    }
+
+    override fun describe() {
+        val f = item as? FolderItem ?: return
+        contentDescription = "Folder, ${f.name}, ${f.apps.size} apps" + (if (badge > 0) ", $badge new" else "")
     }
 
     override fun drawIcon(c: Canvas, l: Float, t: Float, s: Float) {

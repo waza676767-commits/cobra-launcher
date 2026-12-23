@@ -460,6 +460,7 @@ class PagePill(val home: HomeActivity) : View(home), HasGlass {
 
     init {
         setOnClickListener { if (home.searchPillOn && !home.editMode) home.search.open() }
+        contentDescription = "Search"
     }
 
     fun showDots() {

@@ -64,7 +64,13 @@ abstract class GlassWidget(val home: HomeActivity, final override val item: Widg
     protected val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
     protected val p = Paint(Paint.ANTI_ALIAS_FLAG)
     protected val r = RectF()
+    /** False for the picker's previews: they take no touches and TalkBack reads the picker's tile instead. */
     var interactive = true
+        set(v) {
+            field = v
+            isClickable = v
+            importantForAccessibility = if (v) IMPORTANT_FOR_ACCESSIBILITY_AUTO else IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
     override var editMode = false
         set(v) { field = v; invalidate() }
     private val liquid = LiquidPress(this, swell = -0.035f, lens = false)
@@ -132,6 +138,13 @@ abstract class GlassWidget(val home: HomeActivity, final override val item: Widg
     }
 
     open fun onTapAt(x: Float, y: Float) = onTap()
+
+    // TalkBack: double-tap does what a tap in the middle does (touches go through onTouchEvent)
+    override fun performClick(): Boolean {
+        super.performClick()
+        if (interactive && !editMode) onTapAt(width / 2f, height / 2f)
+        return true
+    }
 
     /** Numbers in the dot-matrix face, top-left at (x, y). */
     protected fun dots(c: Canvas, s: String, x: Float, y: Float, pitch: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, ghost: Int = 0) =
@@ -478,8 +491,9 @@ class WeatherWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int 
             Glyphs.draw(c, Glyph.CLOUD_SUN, pad + 14 * u, pad + 16 * u, 30 * u, white, 2f)
             val msg = when {
                 WeatherRepo.loading -> "Loading…"
-                !WeatherRepo.hasPlace -> "Tap to choose a city"
-                else -> "Weather unavailable"
+                !WeatherRepo.hasPlace || WeatherRepo.noPlace -> "Tap to choose a city"
+                WeatherRepo.offline -> "No connection · tap to retry"
+                else -> "Tap to load"
             }
             text(c, "Weather", pad, h - pad - 22 * u, 17 * u, 700, white)
             text(c, msg, pad, h - pad, 13 * u, 500, soft, maxW = w - pad * 2)
@@ -515,7 +529,7 @@ class WeatherWidget(home: HomeActivity, item: WidgetItem?, sx: Int = 2, sy: Int 
     }
 
     override fun onTap() {
-        if (WeatherRepo.current == null && !WeatherRepo.hasPlace) home.openSettings("weather")
+        if (WeatherRepo.current == null && (!WeatherRepo.hasPlace || WeatherRepo.noPlace)) home.openSettings("weather")
         else WeatherRepo.refreshIfStale(home, force = System.currentTimeMillis() - (WeatherRepo.current?.fetched ?: 0) > 5 * 60_000L)
     }
 }
@@ -538,6 +552,9 @@ object WidgetFactory {
         "calendar" -> CalendarWidget(home, item, sx, sy)
         "battery" -> BatteryWidget(home, item, sx, sy)
         else -> WeatherWidget(home, item, sx, sy)
+    }.apply {
+        contentDescription = (kinds.firstOrNull { it.first == kind }?.second ?: "Weather") + " widget"
+        isClickable = true
     }
 }
 
