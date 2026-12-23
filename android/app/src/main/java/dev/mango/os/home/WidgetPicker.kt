@@ -59,7 +59,8 @@ class WidgetPicker(private val home: HomeActivity) : FrameLayout(home) {
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val g = home.geo
         val t = (g.height * 0.12f).roundToInt().coerceAtLeast(g.insetTop + 20.dpi)
-        sheet.layout(6.dpi, t, width - 6.dpi, height + 30.dpi)
+        val sl = (width - sheet.measuredWidth) / 2
+        sheet.layout(sl, t, sl + sheet.measuredWidth, height + 30.dpi)
         scroll.layout(0, 0, sheet.width, sheet.height - 30.dpi)
     }
 
@@ -68,7 +69,8 @@ class WidgetPicker(private val home: HomeActivity) : FrameLayout(home) {
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
         val t = (home.geo.height * 0.12f).roundToInt().coerceAtLeast(home.geo.insetTop + 20.dpi)
-        sheet.measure(MeasureSpec.makeMeasureSpec(w - 12.dpi, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h - t + 30.dpi, MeasureSpec.EXACTLY))
+        // tablets: a centred sheet rather than one spanning the whole screen
+        sheet.measure(MeasureSpec.makeMeasureSpec(minOf(w - 12.dpi, 700.dpi), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h - t + 30.dpi, MeasureSpec.EXACTLY))
     }
 
     fun open() {
@@ -108,7 +110,8 @@ class WidgetPicker(private val home: HomeActivity) : FrameLayout(home) {
         list.addView(top)
 
         val g = home.geo
-        val scale = 0.62f
+        // previews are real widgets drawn at grid size, shrunk; tablet cells are bigger, so shrink more
+        val scale = 0.62f * minOf(1f, 110.dp / g.cellW.coerceAtLeast(1f))
         for ((kind, name, sizes) in WidgetFactory.kinds) {
             list.addView(header(name, 19.dp, 16.dpi))
             val row = LinearLayout(home).apply { orientation = LinearLayout.HORIZONTAL; setPadding(16.dpi, 0, 16.dpi, 6.dpi) }

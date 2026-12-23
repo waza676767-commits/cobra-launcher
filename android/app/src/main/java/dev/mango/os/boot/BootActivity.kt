@@ -60,6 +60,8 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import dev.mango.os.core.fitOrientation
+import dev.mango.os.core.isTablet
 
 /**
  * The first thing you see: one big BOOT button. Pressing it switches the phone over to SONA and
@@ -92,6 +94,7 @@ class BootActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fitOrientation()
         back = intent?.component?.className == GO_BACK
         val force = BuildConfig.DEBUG && intent?.getBooleanExtra("force", false) == true
         val resume = !back && intent?.getBooleanExtra(EXTRA_RESUME, false) == true && Prefs.sp.getBoolean(PENDING, false)
@@ -551,11 +554,16 @@ class BootActivity : Activity() {
             }
         }
 
+        /** Tablets held sideways: button on the left, log on the right. */
+        private var wide = false
+
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+            wide = w > h * 1.1f && w > 700.dp
+            val what = if (isTablet) "tablet" else "phone"
             val text = if (back) "Back to One UI Home. SONA stays installed: open it from the app drawer to boot again."
-            else "Switches this phone to SONA: Home Screen, lock screen and Dynamic Island. The Go Back app undoes it."
+            else "Switches this $what to SONA: Home Screen, lock screen and Dynamic Island. The Go Back app undoes it."
             small.color = 0xFF8E8E93.toInt()
-            caption = StaticLayout.Builder.obtain(text, 0, text.length, small, (w - 72.dp).toInt().coerceAtLeast(1))
+            caption = StaticLayout.Builder.obtain(text, 0, text.length, small, min(w - 72.dp, 440.dp).toInt().coerceAtLeast(1))
                 .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(3.dp, 1f).build()
             fadeTop = -1f
         }
@@ -603,11 +611,11 @@ class BootActivity : Activity() {
 
             // a faint dot grid, a little brighter around the button
             val ph = phase
-            val cy = lerp(h * 0.56f, top + 120.dp, ph)
-            val cx = w / 2f
-            val r = lerp(100.dp, 62.dp, ph) * (1f - 0.05f * press) * (1f + 0.35f * exit)
+            val cy = if (wide) lerp(h * 0.56f, (top + h - bot) / 2f, ph) else lerp(h * 0.56f, top + 120.dp, ph)
+            val cx = if (wide) lerp(w / 2f, w * 0.26f, ph) else w / 2f
+            val r = lerp(100.dp, if (wide) 92.dp else 62.dp, ph) * (1f - 0.05f * press) * (1f + 0.35f * exit)
             bx = cx; by = cy; br = r
-            val gk = Math.round(cy / 4f)
+            val gk = Math.round(cy / 4f) * 4096 + Math.round(cx / 4f)
             if (grid == null || gridKey != gk || grid?.width != width || grid?.height != height) {
                 gridKey = gk
                 if (grid?.width != width || grid?.height != height) grid = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
@@ -696,7 +704,7 @@ class BootActivity : Activity() {
                 if (capA > 0.01f) {
                     small.color = Color.argb((capA * 150).toInt(), 255, 255, 255)
                     c.save()
-                    c.translate(36.dp, cy + 100.dp + 34.dp)
+                    c.translate((w - cap.width) / 2f, cy + 100.dp + 34.dp)
                     cap.draw(c)
                     c.restore()
                 }
@@ -709,10 +717,11 @@ class BootActivity : Activity() {
         }
 
         private fun drawLog(c: Canvas, w: Float, h: Float, top: Float, bot: Float, a: Float, now: Long) {
-            val pl = 16.dp
-            val pr = w - 16.dp
-            val pt = top + 120.dp + 62.dp + 30.dp + (1f - a) * 40.dp
-            val pb = h - bot - 16.dp
+            // upright: under the button (at most 720dp wide); sideways: the right half
+            val pl = if (wide) w * 0.5f else max(16.dp, (w - 720.dp) / 2f)
+            val pr = if (wide) w - 24.dp else w - pl
+            val pt = (if (wide) top + 24.dp else top + 120.dp + 62.dp + 30.dp) + (1f - a) * 40.dp
+            val pb = h - bot - (if (wide) 24.dp else 16.dp)
             if (pb - pt < 80.dp) return
             rect.set(pl, pt, pr, pb)
             fill.shader = null

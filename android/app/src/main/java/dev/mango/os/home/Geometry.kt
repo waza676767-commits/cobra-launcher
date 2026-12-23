@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.RectF
 import android.provider.Settings
 import dev.mango.os.core.Prefs
@@ -17,6 +18,11 @@ import kotlin.math.roundToInt
 /**
  * Where everything goes on the home screen, worked out from the real window size and system
  * insets. On the Galaxy A56 (1080×2340, 20:9) the defaults give a 4×6 grid like a tall iPhone.
+ *
+ * Tablets (and unfolded foldables, 600dp and wider) get one more column, icons that stop growing
+ * at a comfortable size, a grid kept in the middle and a dock that only grows as wide as its apps.
+ * The grid turns with the screen, like iPadOS: 5×6 upright is 6×5 sideways, so a page holds the
+ * same apps either way.
  */
 class Geometry {
     var width = 0; private set
@@ -28,6 +34,13 @@ class Geometry {
 
     var cols = 4; private set
     var rows = 6; private set
+    private var baseCols = 4
+    private var baseRows = 6
+    /** 600dp and wider: tablet layout (more columns, capped icons, turning grid). */
+    var tablet = false; private set
+    var landscape = false; private set
+    /** Set by [compute] when cols/rows changed (the screen turned); the owner reflows and clears it. */
+    var gridChanged = false
     var showLabels = true; private set
     var dockOn = true; private set
     var dockSlots = 4; private set
@@ -45,20 +58,41 @@ class Geometry {
     var dockTop = 0; private set
     var dockH = 0; private set
     var dockMargin = 0; private set
+    var dockLeft = 0; private set
+    var dockW = 0; private set
     var pillTop = 0; private set
     var pillH = 0; private set
     var widgetRadius = 0f; private set
 
     private var stamp = ""
 
-    fun loadPrefs() {
-        cols = Prefs.columns.coerceIn(3, 6)
-        rows = Prefs.rows.coerceIn(4, 8)
+    fun loadPrefs(ctx: Context) {
+        baseCols = Prefs.columns.coerceIn(3, 6)
+        baseRows = Prefs.rows.coerceIn(4, 8)
+        val cfg = ctx.resources.configuration
+        tablet = cfg.smallestScreenWidthDp >= TABLET_DP
+        pickGrid(cfg.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        gridChanged = false
         showLabels = Prefs.labels
         dockOn = Prefs.dock
         dockSlots = Prefs.dockCount.coerceIn(3, 6)
         iconScale = Prefs.iconScale.coerceIn(0.7f, 1.3f)
         stamp = ""
+    }
+
+    /** Phones use the grid from Settings; tablets add a column and turn it with the screen. */
+    private fun pickGrid(wide: Boolean): Boolean {
+        var c = baseCols
+        var r = baseRows
+        if (tablet) {
+            val short = baseCols + 1
+            val long = max(baseRows, short)
+            if (wide) { c = long; r = short } else { c = short; r = long }
+        }
+        landscape = wide
+        if (c == cols && r == rows) return false
+        cols = c; rows = r
+        return true
     }
 
     /** Returns true if anything moved. */
@@ -68,13 +102,19 @@ class Geometry {
         stamp = key
         width = w; height = h
         insetTop = top; insetBottom = bottom; insetLeft = left; insetRight = right
+        // the window, not the configuration, decides (split screens, foldables mid-change)
+        tablet = min(w, h) >= (TABLET_DP - 8) * dev.mango.os.core.Ui.density
+        if (pickGrid(w > h)) gridChanged = true
 
         val usableW = w - left - right
-        hPad = if (cols <= 4) 18.dp else 12.dp
-        cellW = (usableW - 2 * hPad) / cols
-        labelSize = min(11.5f.dp, cellW * 0.14f)
-        labelGap = 5.dp
-        var icon = cellW * (if (cols >= 5) 0.76f else 0.7f) * iconScale
+        val pad = if (tablet) max(usableW * 0.06f, (usableW - cols * 160.dp) / 2f)
+            else if (cols <= 4) 18.dp else 12.dp
+        hPad = left + pad
+        cellW = (usableW - 2 * pad) / cols
+        labelSize = min(if (tablet) 13.dp else 11.5f.dp, cellW * 0.14f)
+        labelGap = if (tablet) 7.dp else 5.dp
+        var icon = if (tablet) min(cellW * 0.6f, 74.dp) * iconScale
+            else cellW * (if (cols >= 5) 0.76f else 0.7f) * iconScale
         icon = min(icon, cellW * 0.94f)
         val labelBlock = if (showLabels) labelGap + labelSize * 1.35f else 0f
         val bottomGap = max(bottom.toFloat(), 12.dp) + 6.dp
@@ -93,11 +133,19 @@ class Geometry {
         }
         iconSize = icon.roundToInt().coerceAtLeast(24)
         iconTop = ((cellH - iconSize - labelBlock) / 2f).coerceAtLeast(0f)
+        // phones: edge to edge; tablets: a floating dock as wide as its apps, like iPadOS
+        val full = (usableW - 2 * dockMargin).toFloat()
+        dockW = (if (tablet) min(full, dockSlots * (iconSize + 30.dp) + 2 * 14.dp) else full).roundToInt()
+        dockLeft = left + (usableW - dockW) / 2
         widgetRadius = iconSize * 0.36f
         return true
     }
 
     fun invalidate() { stamp = "" }
+
+    companion object {
+        const val TABLET_DP = 600
+    }
 
     /** Bounds of a placed item inside its page. */
     fun rectFor(p: Placement, out: RectF) {
@@ -106,6 +154,8 @@ class Geometry {
         if (p.item is WidgetItem) {
             val ix = (cellW - iconSize) / 2f
             out.set(l + ix, t + iconTop, l + p.sx * cellW - ix, t + (p.sy - 1) * cellH + iconTop + iconSize)
+            // tablets have tall cells: keep widgets from turning into towers, centred in their rows
+            if (tablet && out.height() > out.width()) out.inset(0f, (out.height() - out.width()) / 2f)
         } else {
             out.set(l, t, l + cellW, t + cellH)
         }
@@ -114,7 +164,9 @@ class Geometry {
     /** Size a widget of the given span has on the grid (used for previews too). */
     fun widgetSize(sx: Int, sy: Int): Pair<Int, Int> {
         val ix = (cellW - iconSize)
-        return (sx * cellW - ix).roundToInt() to ((sy - 1) * cellH + iconSize).roundToInt()
+        val w = sx * cellW - ix
+        val h = (sy - 1) * cellH + iconSize
+        return w.roundToInt() to (if (tablet) min(h, w) else h).roundToInt()
     }
 }
 

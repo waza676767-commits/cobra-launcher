@@ -32,6 +32,7 @@ import dev.mango.os.gfx.Glyphs
 import dev.mango.os.island.IslandService
 import dev.mango.os.settings.Group
 import dev.mango.os.settings.Kit
+import dev.mango.os.core.fitOrientation
 
 /**
  * First-run setup, like an iPhone's: three optional switches (Home Screen, Notifications,
@@ -49,19 +50,26 @@ class WelcomeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fitOrientation()
         Theme.update(this)
         window.setDecorFitsSystemWindows(false)
-        val src = Rect()
         val dst = RectF()
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         root = object : FrameLayout(this) {
             init { setWillNotDraw(false) }
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                // tablets: a readable centred column instead of edge-to-edge rows
+                (getChildAt(0)?.layoutParams as? LayoutParams)?.let {
+                    it.width = if (MeasureSpec.getSize(widthMeasureSpec) > 720.dpi) 640.dpi else LayoutParams.MATCH_PARENT
+                    it.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
             override fun onDraw(c: Canvas) {
                 val b = Backdrop.blurred
                 if (b != null) {
-                    src.set(0, 0, b.width, b.height)
-                    dst.set(0f, 0f, width.toFloat(), height.toFloat())
-                    c.drawBitmap(b, src, dst, paint)
+                    Backdrop.cover(b, width, height, dst)
+                    c.drawBitmap(b, null, dst, paint)
                     c.drawColor(0x8C000000.toInt())
                 } else c.drawColor(Color.BLACK)
             }

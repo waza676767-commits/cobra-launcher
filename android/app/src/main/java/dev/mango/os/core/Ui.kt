@@ -53,6 +53,15 @@ class SpringInterpolator(private val zeta: Float) : android.animation.TimeInterp
     }
 }
 
+/** 600dp and wider: a tablet or an unfolded foldable. */
+val Context.isTablet: Boolean get() = resources.configuration.smallestScreenWidthDp >= 600
+
+/** Phones stay upright; tablets turn with the device (and its auto-rotate setting). */
+fun android.app.Activity.fitOrientation() {
+    requestedOrientation = if (isTablet) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+}
+
 val Number.dp: Float get() = toFloat() * Ui.density * Ui.scale
 val Number.dpi: Int get() = Math.round(toFloat() * Ui.density * Ui.scale)
 

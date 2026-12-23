@@ -123,7 +123,9 @@ object IconFactory {
         val launcher = try { entry.info.getIcon(640) } catch (e: Exception) { null }
         val d: Drawable = (raw as? AdaptiveIconDrawable) ?: (launcher as? AdaptiveIconDrawable) ?: raw ?: launcher
             ?: app.packageManager.defaultActivityIcon
-        return renderDrawable(d, s, style, tint)
+        // icons render on two threads (and on the boot screen): drawables from the same resource share
+        // state, and a vector drawn by two threads at once can be cached half-drawn. A private copy each.
+        return renderDrawable(d.mutate(), s, style, tint)
     }
 
     private fun rawIcon(entry: AppEntry): Drawable? = try {

@@ -95,7 +95,8 @@ class GlassPainter(private val kind: Kind = Kind.REGULAR) {
             }
             val bs = shader!!
             v.getLocationInWindow(loc)
-            m.setScale(Backdrop.screenW / blur.width.toFloat(), Backdrop.screenH / blur.height.toFloat())
+            val rv = v.rootView
+            if (rv.width > 0) Backdrop.cover(blur, rv.width, rv.height, m) else Backdrop.cover(blur, Backdrop.screenW, Backdrop.screenH, m)
             m.postTranslate(-loc[0] - dx, -loc[1] - dy)
             bs.setLocalMatrix(m)
             // still pictures (folder backdrops, snapshots) are drawn in software, which can't run shaders

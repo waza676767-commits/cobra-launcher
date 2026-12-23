@@ -64,6 +64,7 @@ import java.util.concurrent.Executors
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.sin
+import dev.mango.os.core.fitOrientation
 
 class PendingDrag(val view: View, val item: Item, val container: DropContainer, val x: Float, val y: Float)
 
@@ -118,10 +119,11 @@ class HomeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fitOrientation()
         alive = true
         Theme.update(this)
         window.setDecorFitsSystemWindows(false)
-        geo.loadPrefs()
+        geo.loadPrefs(this)
         layout = HomeLayout.load(this) ?: DefaultLayout.build(this, geo.cols, geo.rows).also { saveNow(it) }
         if (!Prefs.sp.getBoolean("layout20", false)) {
             Prefs.sp.edit().putBoolean("layout20", true).apply()
@@ -416,7 +418,7 @@ class HomeActivity : Activity() {
     /** Settings changed: re-read everything and recreate the views. */
     fun rebuildAll() {
         Theme.update(this)
-        geo.loadPrefs()
+        geo.loadPrefs(this)
         geo.invalidate()
         moveDockOverflow()
         syncAppsWithLayout()
@@ -460,11 +462,21 @@ class HomeActivity : Activity() {
 
     fun updateGeometry(w: Int, h: Int) {
         if (!geo.compute(w, h, insets.top, insets.bottom, insets.left, insets.right)) return
+        if (geo.gridChanged && !drag.active) regrid()
         if (IconFactory.configure(geo.iconSize, IconFactory.styleFor(Prefs.iconStyle), Prefs.tintColor)) {
             forEachItemView { (it as? Editable)?.refreshContent() }
             IconFactory.preload(layout.appKeys())
         }
         workspace.pages.forEach { it.requestLayout() }
+    }
+
+    /** Tablets: the grid turned with the screen. Pages keep their apps in order; what no longer fits moves on. */
+    private fun regrid() {
+        geo.gridChanged = false
+        layout.reflow(geo.cols, geo.rows, dropEmpty = true)
+        workspace.bindPages(layout.pages)
+        pill.count = workspace.pageCount
+        saveLayout()
     }
 
     fun createItemView(item: Item, c: DropContainer): View = when (item) {
@@ -559,7 +571,7 @@ class HomeActivity : Activity() {
         if (key == "wallpaper") Backdrop.ensure(this)
         if (key == "wallpaperSync") { Backdrop.checkSystem(this); applyWallpaperMode() }
         if (key == "layoutReset") {
-            geo.loadPrefs()
+            geo.loadPrefs(this)
             layout = DefaultLayout.build(this, geo.cols, geo.rows)
             saveNow(layout)
             if (resumed) main.post { rebuildAll() } else dirty = true

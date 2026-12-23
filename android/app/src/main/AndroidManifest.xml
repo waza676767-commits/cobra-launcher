@@ -62,9 +62,7 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection|colorMode"
             android:exported="true"
             android:launchMode="singleTask"
-            android:resizeableActivity="false"
             android:resumeWhilePausing="true"
-            android:screenOrientation="portrait"
             android:stateNotNeeded="true"
             android:theme="@style/Theme.Mango.Home"
             android:windowSoftInputMode="adjustNothing|stateAlwaysHidden">
@@ -82,7 +80,6 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
             android:exported="false"
             android:launchMode="singleTask"
-            android:screenOrientation="portrait"
             android:taskAffinity="dev.mango.os.boot"
             android:theme="@style/Theme.Mango" />
 
@@ -118,7 +115,6 @@
             android:exported="true"
             android:icon="@mipmap/ic_settings"
             android:label="@string/settings_name"
-            android:screenOrientation="portrait"
             android:taskAffinity="dev.mango.os.settings"
             android:theme="@style/Theme.Mango.Settings"
             android:windowSoftInputMode="adjustResize">
@@ -137,7 +133,6 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Mango.Settings" />
 
         <activity
@@ -146,8 +141,6 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
-            android:resizeableActivity="false"
-            android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:taskAffinity="dev.mango.os.lock"
             android:theme="@style/Theme.Mango.Lock" />

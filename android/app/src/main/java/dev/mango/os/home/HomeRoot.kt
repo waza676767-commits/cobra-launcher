@@ -21,18 +21,22 @@ class WallpaperView(private val home: HomeActivity) : View(home) {
     var blur = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
     private val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
-    private val dst = android.graphics.Rect()
+    private val dst = android.graphics.RectF()
 
     override fun onDraw(c: Canvas) {
-        dst.set(0, 0, width, height)
         val b = Backdrop.full
+        b?.let { Backdrop.cover(it, width, height, dst) }
         // when the phone's wallpaper is Mango's, Android draws it behind this window (no flash on app close)
         // (debug snapshots leave the picture out and composite it later)
         val snapping = dev.mango.os.gfx.GlassPainter.recorder != null
         if ((!Backdrop.systemInSync || snapping) && !(snapping && Theme.liquid)) {
             if (b == null) c.drawColor(0xFF05070D.toInt()) else { paint.alpha = 255; c.drawBitmap(b, null, dst, paint) }
         }
-        if (blur > 0f) Backdrop.blurred?.let { paint.alpha = (255 * blur).toInt(); c.drawBitmap(it, null, dst, paint) }
+        if (blur > 0f) Backdrop.blurred?.let {
+            Backdrop.cover(it, width, height, dst)
+            paint.alpha = (255 * blur).toInt()
+            c.drawBitmap(it, null, dst, paint)
+        }
         val dim = (if (Theme.dark) 0.16f else 0f) + 0.18f * blur
         if (dim > 0f) c.drawColor(android.graphics.Color.argb((255 * dim).toInt(), 0, 0, 0))
     }
@@ -52,7 +56,7 @@ class HomeContent(private val home: HomeActivity) : ViewGroup(home) {
         fun exact(v: Int) = MeasureSpec.makeMeasureSpec(v.coerceAtLeast(0), MeasureSpec.EXACTLY)
         home.workspace.measure(exact(w), exact(g.wsHeight))
         home.pill.measure(exact(w), exact(g.pillH))
-        home.dock.measure(exact(w - 2 * g.dockMargin), exact(g.dockH))
+        home.dock.measure(exact(g.dockW), exact(g.dockH))
         home.editBar.measure(exact(w), exact(44.dp.roundToInt()))
     }
 
@@ -60,7 +64,7 @@ class HomeContent(private val home: HomeActivity) : ViewGroup(home) {
         val g = home.geo
         home.workspace.layout(0, g.wsTop, width, g.wsTop + g.wsHeight)
         home.pill.layout(0, g.pillTop, width, g.pillTop + g.pillH)
-        home.dock.layout(g.dockMargin, g.dockTop, width - g.dockMargin, g.dockTop + g.dockH)
+        home.dock.layout(g.dockLeft, g.dockTop, g.dockLeft + g.dockW, g.dockTop + g.dockH)
         // edit buttons sit in the status bar's place (it's hidden while editing), like iOS
         val et = (g.insetTop - 42.dp).roundToInt().coerceAtLeast(4.dp.roundToInt())
         home.editBar.layout(0, et, width, et + home.editBar.measuredHeight)

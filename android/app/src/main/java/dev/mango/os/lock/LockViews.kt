@@ -30,6 +30,7 @@ import dev.mango.os.core.Spring
 import dev.mango.os.core.Theme
 import dev.mango.os.core.Ui
 import dev.mango.os.core.dp
+import dev.mango.os.core.isTablet
 import dev.mango.os.data.AppRepository
 import dev.mango.os.data.NotifEntry
 import dev.mango.os.data.NotificationHub
@@ -57,7 +58,8 @@ class ClockView(ctx: Context) : View(ctx) {
 
     /** Width to size the clock for before the view has been laid out. */
     var availW = 0
-    val clockSize: Float get() = min((if (width > 0) width else availW) * 0.27f, 118.dp)
+    // tablets get a bigger clock (up to 150dp), phones keep the iPhone-like 118dp
+    val clockSize: Float get() = min((if (width > 0) width else availW) * 0.27f, if (context.isTablet) 150.dp else 118.dp)
 
     override fun onDraw(c: Canvas) {
         val cal = Calendar.getInstance()
@@ -110,7 +112,7 @@ class ClockView(ctx: Context) : View(ctx) {
         if (blur != null && !Theme.reduceTransparency) {
             if (shaderSrc !== blur) { shaderSrc = blur; shader = BitmapShader(blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
             getLocationInWindow(loc)
-            m.setScale(Backdrop.screenW / blur.width.toFloat(), Backdrop.screenH / blur.height.toFloat())
+            Backdrop.cover(blur, rootView.width.takeIf { it > 0 } ?: Backdrop.screenW, rootView.height.takeIf { it > 0 } ?: Backdrop.screenH, m)
             m.postTranslate(-loc[0].toFloat(), -loc[1].toFloat())
             shader!!.setLocalMatrix(m)
             tp.shader = shader

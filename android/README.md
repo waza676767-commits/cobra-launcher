@@ -1,4 +1,4 @@
-# SONA: a clean Home Screen, Lock Screen and Dynamic Island for the Galaxy A56
+# SONA: a clean Home Screen, Lock Screen and Dynamic Island for the Galaxy A56 (and tablets)
 
 SONA is an Android launcher app (an APK). It mixes the calm layout of iOS, the dot-matrix type and
 monochrome look of Nothing OS, and the large widgets and tidy settings of HarmonyOS into one clean
@@ -28,6 +28,24 @@ A newer APK only installs over the old one if both are signed with the same key.
 `mango.jks` and its password private (they're never committed). To make GitHub builds use the key,
 add the secrets `MANGO_KEYSTORE_B64` (`base64 -w0 mango.jks`) and `MANGO_KEY_PASSWORD`. Without them,
 the workflow signs with a temporary debug key, and you'd have to uninstall before installing that build.
+
+## What's new in 2.2
+
+- **Tablets.** SONA now works on Android tablets and unfolded foldables (600dp and wider), upright
+  and sideways. Phones stay upright as before.
+  - The home grid gets one more column and turns with the screen, like iPadOS: 5×6 upright is 6×5
+    sideways, so a page keeps the same apps. Icons stop growing at a comfortable size, the grid
+    stays in the middle, and the dock floats in the centre, only as wide as its apps.
+  - Widgets stay square instead of stretching into tall cells; the App Library fits up to six
+    folders across; Search, Settings, the setup screen and the widget picker become centred
+    columns instead of 1280dp-wide lists.
+  - The wallpaper is cropped to fill the screen when the tablet is sideways (no stretching), and
+    every frosted surface lines up with it.
+  - The BOOT screen puts the button on the left and the log on the right when sideways.
+  - The lock screen clock is bigger, notifications sit in a centred column, and the Dynamic Island
+    stays visible sideways (on a tablet that's normal use, not a full-screen video).
+- **Fix:** an app icon could very rarely be drawn half-finished when two icons from the same app
+  package were rendered at the same moment.
 
 ## What's new in 2.1
 
@@ -108,6 +126,7 @@ Activities and Dynamic Island guidance (https://developer.apple.com/news/?id=mis
 - iPhone-style pages, with the **App Library** after the last page: a search bar and every app
   sorted into groups (Suggestions, Recently Added, Social, Entertainment, Productivity…).
 - 4×6 grid sized for the A56's tall 20:9 screen. You can change it to 5 columns or 5/7 rows.
+  On a tablet the same setting gives one more column (5×6 by default), turned with the screen.
 - Glass dock (4 or 5 apps) and a **Search** pill that turns into page dots while you swipe.
 - Long-press an icon for its menu (app shortcuts, App Info, Hide, Uninstall). Long-press and
   drag to rearrange: icons slide out of the way. Drop one icon on another to make a folder.

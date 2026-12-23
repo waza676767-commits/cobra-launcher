@@ -472,18 +472,23 @@ class SearchOverlay(private val home: HomeActivity) : FrameLayout(home) {
         results.query(field.text.toString())
     }
 
+    /** Phones: edge to edge (16dp margins); tablets: a centred 640dp column. */
+    private fun margin(w: Int) = maxOf(16.dpi, (w - 640.dpi) / 2)
+
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         val g = home.geo
-        val m = 16.dpi
+        val m = margin(width)
         val y = g.insetTop + 14.dpi
         bar.layout(m, y, width - m, y + 52.dpi)
+        results.side = (m - 16.dpi).toFloat()
         results.setPadding(0, y + 52.dpi + 18.dpi, 0, results.paddingBottom)
         results.layout(0, 0, width, height)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        bar.measure(MeasureSpec.makeMeasureSpec(measuredWidth - 32.dpi, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(52.dpi, MeasureSpec.EXACTLY))
+        results.side = (margin(measuredWidth) - 16.dpi).toFloat()
+        bar.measure(MeasureSpec.makeMeasureSpec(measuredWidth - 2 * margin(measuredWidth), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(52.dpi, MeasureSpec.EXACTLY))
     }
 
     fun beginPull() {
@@ -598,14 +603,16 @@ class SearchResults(private val home: HomeActivity) : ViewGroup(home) {
         home.search.close()
     }
 
+    /** Empty space left and right (tablets keep the results in a column). */
+    var side = 0f
     private val cols = 4
-    private fun cellW() = (width - 2 * 12.dp) / cols
+    private fun cellW() = (width - 2 * side - 2 * 12.dp) / cols
     private fun cellH() = home.geo.iconSize + 36.dp
     private fun gridTop() = paddingTop + 34.dp
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
-        val cw = ((measuredWidth - 2 * 12.dp) / cols).roundToInt()
+        val cw = ((measuredWidth - 2 * side - 2 * 12.dp) / cols).roundToInt()
         for (v in icons) v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(cellH().roundToInt(), MeasureSpec.EXACTLY))
     }
 
@@ -613,7 +620,7 @@ class SearchResults(private val home: HomeActivity) : ViewGroup(home) {
         val cw = cellW()
         for ((i, v) in icons.withIndex()) {
             v.iconTopOverride = 6.dp
-            val x = (12.dp + (i % cols) * cw).roundToInt()
+            val x = (side + 12.dp + (i % cols) * cw).roundToInt()
             val y = (gridTop() + (i / cols) * cellH()).roundToInt()
             v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
         }
@@ -623,11 +630,11 @@ class SearchResults(private val home: HomeActivity) : ViewGroup(home) {
         text.color = if (Theme.dark) 0xCCFFFFFF.toInt() else 0xCC000000.toInt()
         text.textSize = 15.dp
         text.typeface = Ui.font(600)
-        c.drawText(header, 22.dp, paddingTop + 20.dp, text)
+        c.drawText(header, side + 22.dp, paddingTop + 20.dp, text)
         if (q.isNotEmpty()) {
             val rows = ceil(icons.size / cols.toFloat()).toInt()
             val top = gridTop() + rows * cellH() + 12.dp
-            webRect.set(16.dp, top, width - 16.dp, top + 54.dp)
+            webRect.set(side + 16.dp, top, width - side - 16.dp, top + 54.dp)
             glass.drawRoundRect(c, this, webRect.left, webRect.top, webRect.right, webRect.bottom, 18.dp)
             Glyphs.draw(c, Glyph.SEARCH, webRect.left + 28.dp, webRect.centerY(), 18.dp, Theme.text, 2.4f)
             text.color = Theme.text

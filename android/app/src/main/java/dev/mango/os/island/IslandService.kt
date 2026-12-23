@@ -33,6 +33,7 @@ import dev.mango.os.data.AppRepository
 import dev.mango.os.data.NotificationHub
 import kotlin.math.max
 import kotlin.math.roundToInt
+import dev.mango.os.core.isTablet
 
 /**
  * Hosts the Dynamic Island. An accessibility service is the only way an app can draw above the
@@ -204,8 +205,9 @@ class IslandService : AccessibilityService(), IslandView.Host {
     }
 
     private fun updateHidden() {
-        // Android doesn't tell overlays when an app hides the status bar, so landscape (videos, games) is the cue
-        val hidden = landscape && Prefs.islandHideFullscreen
+        // Android doesn't tell overlays when an app hides the status bar, so landscape (videos, games) is the
+        // cue on a phone; a tablet is used sideways all the time, so there the island stays
+        val hidden = landscape && !isTablet && Prefs.islandHideFullscreen
         island?.setHiddenByApp(hidden)
     }
 

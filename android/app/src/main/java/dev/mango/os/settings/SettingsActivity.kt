@@ -48,7 +48,11 @@ import dev.mango.os.gfx.WallpaperArt
 import dev.mango.os.home.HomeActivity
 import dev.mango.os.home.HomeSwitch
 import dev.mango.os.lock.LockController
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import dev.mango.os.core.fitOrientation
+import dev.mango.os.core.isTablet
 
 /** Mango Settings: grouped iOS-style lists over a frosted copy of the wallpaper. */
 class SettingsActivity : Activity() {
@@ -61,11 +65,20 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fitOrientation()
         Theme.update(this)
         window.setDecorFitsSystemWindows(false)
         // the home screen stays visible above the sheet, like an iOS modal sheet
         root = object : FrameLayout(this) {
             init { setWillNotDraw(false) }
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                // tablets: a centred sheet, not a 1280dp-wide list
+                val full = MeasureSpec.getSize(widthMeasureSpec)
+                val lp = sheet.layoutParams as LayoutParams
+                lp.width = if (isTablet && full > 760.dpi) min(full - 48.dpi, 700.dpi) else LayoutParams.MATCH_PARENT
+                lp.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
             override fun onDraw(c: Canvas) {
                 val k = (1f - sheet.translationY / height.coerceAtLeast(1)).coerceIn(0f, 1f)
                 c.drawColor(Color.argb((110 * k).toInt(), 0, 0, 0))
@@ -136,7 +149,7 @@ class SettingsActivity : Activity() {
     private inner class Sheet : FrameLayout(this@SettingsActivity) {
         private val p = Paint(Paint.FILTER_BITMAP_FLAG)
         private val grab = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val dst = Rect()
+        private val dst = android.graphics.RectF()
         private val spring = dev.mango.os.core.Spring(560f, 0.94f, 0.5f)
         private var downY = 0f
         private var dragging = false
@@ -168,8 +181,11 @@ class SettingsActivity : Activity() {
             val loc = IntArray(2)
             getLocationInWindow(loc)
             // frosted wallpaper lined up with the screen, then a tint
-            dst.set(0, -loc[1], width, Backdrop.screenH - loc[1])
-            if (b != null && !Theme.reduceTransparency) c.drawBitmap(b, null, dst, p) else c.drawColor(if (Theme.dark) Color.BLACK else 0xFFF2F2F7.toInt())
+            if (b != null && !Theme.reduceTransparency) {
+                Backdrop.cover(b, rootView.width, rootView.height, dst)
+                dst.offset(-loc[0].toFloat(), -loc[1].toFloat())
+                c.drawBitmap(b, null, dst, p)
+            } else c.drawColor(if (Theme.dark) Color.BLACK else 0xFFF2F2F7.toInt())
             c.drawColor(if (Theme.dark) 0xC7000000.toInt() else 0xD1F2F2F7.toInt())
             grab.color = if (Theme.dark) 0x66FFFFFF else 0x40000000
             val gw = 36.dp
@@ -356,7 +372,7 @@ class SettingsActivity : Activity() {
             nav("Appearance", Glyph.APPEARANCE, blue, mapOf("dark" to "Dark", "light" to "Light", "auto" to "Automatic")[Prefs.appearance]) { push("appearance") }
             nav("Wallpaper", Glyph.FLOWER, teal, wallpaperName()) { push("wallpaper") }
             nav("App Icons", Glyph.GRID, pink, styleName(Prefs.iconStyle)) { push("icons") }
-            nav("Home Screen", Glyph.PHONE, indigo, "${Prefs.columns}×${Prefs.rows}") { push("home") }
+            nav("Home Screen", if (isTablet) Glyph.GRID else Glyph.PHONE, indigo, gridLabel()) { push("home") }
             nav("Widgets", Glyph.WIDGETS, blue) { push("widgets") }
             nav("Lock Screen", Glyph.LOCK, purple, if (Prefs.lockEnabled) "On" else "Off") { push("lock") }
             nav("Dynamic Island", Glyph.ISLAND, 0xFF48484A.toInt(), if (!IslandService.running) "Off" else if (Prefs.islandEnabled) "On" else "Off") { push("island") }
@@ -516,10 +532,21 @@ class SettingsActivity : Activity() {
         return p
     }
 
+    /** Columns × rows as the home screen shows them upright (tablets: one more column). */
+    private fun gridLabel(): String {
+        if (!isTablet) return "${Prefs.columns}×${Prefs.rows}"
+        val c = Prefs.columns.coerceIn(3, 6) + 1
+        return "$c×${max(Prefs.rows.coerceIn(4, 8), c)}"
+    }
+
     private fun homeScreen(): Page {
         val p = Page(this, "Home Screen")
-        p.group("Layout", footer = "6 rows fits the Galaxy A56's tall 20:9 screen like an iPhone. Apps that don't fit move to the next page.") {
-            segmented(listOf("4 columns", "5 columns"), if (Prefs.columns >= 5) 1 else 0, "Columns") { Prefs.columns = if (it == 1) 5 else 4 }
+        // tablets add a column and turn the grid with the screen (see Geometry)
+        val extra = if (isTablet) 1 else 0
+        val foot = if (isTablet) "On a tablet the grid turns with the screen: ${gridLabel()} upright, the other way round sideways, so a page keeps the same apps. Apps that don't fit move to the next page."
+            else "6 rows fits the Galaxy A56's tall 20:9 screen like an iPhone. Apps that don't fit move to the next page."
+        p.group("Layout", footer = foot) {
+            segmented(listOf("${4 + extra} columns", "${5 + extra} columns"), if (Prefs.columns >= 5) 1 else 0, "Columns") { Prefs.columns = if (it == 1) 5 else 4 }
             segmented(listOf("5 rows", "6 rows", "7 rows"), (Prefs.rows - 5).coerceIn(0, 2), "Rows") { Prefs.rows = it + 5 }
         }
         p.group("Size", footer = "GUI Scale makes everything in SONA bigger or smaller: icons, text, widgets, dock and menus.") {
@@ -768,7 +795,7 @@ class SettingsActivity : Activity() {
                 toggle("Show When Idle", Prefs.islandIdle, subtitle = "Keep the black pill around the camera when nothing is going on") { Prefs.islandIdle = it }
                 toggle("Island Hub", Prefs.islandHub, subtitle = "Long-press the resting island for the time, battery, torch, ringer, camera, screenshot and lock. Pull down on it for notifications") { Prefs.islandHub = it }
                 toggle("Progress Ring", Prefs.islandRing, subtitle = "A dotted line around the island fills up with song, download and charging progress") { Prefs.islandRing = it }
-                toggle("Hide in Landscape", Prefs.islandHideFullscreen, subtitle = "Full-screen videos and games. Incoming calls still show") { Prefs.islandHideFullscreen = it }
+                if (!isTablet) toggle("Hide in Landscape", Prefs.islandHideFullscreen, subtitle = "Full-screen videos and games. Incoming calls still show") { Prefs.islandHideFullscreen = it }
             }
             p.group("Show in the Island", footer = "Silent, Vibrate, Ring, Do Not Disturb, Modes and Routines and Airplane mode appear as quick alerts, like flipping the iPhone's switch.\n\nTip: so new messages don't pop up twice, set One UI's Settings › Notifications › Notification pop-up style to “Brief”, or turn pop-ups off.") {
                 toggle("Calls", Prefs.islandCalls, Glyph.HANDSET, green, "Incoming calls with Answer / Decline, call timer") { Prefs.islandCalls = it }

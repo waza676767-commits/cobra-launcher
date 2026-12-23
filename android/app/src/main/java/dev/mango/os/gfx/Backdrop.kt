@@ -66,6 +66,24 @@ object Backdrop {
         return min(b.width(), b.height()) to max(b.width(), b.height())
     }
 
+    /**
+     * Where a wallpaper bitmap (made for the upright screen) sits in a window of [ww]×[wh]:
+     * scaled to cover it and centred, so a tablet turned sideways crops the picture instead of
+     * stretching it. Every frosted / glass surface samples through the same mapping.
+     */
+    fun cover(b: Bitmap, ww: Int, wh: Int, out: android.graphics.Matrix) {
+        val s = max(ww / b.width.toFloat(), wh / b.height.toFloat())
+        out.setScale(s, s)
+        out.postTranslate((ww - b.width * s) / 2f, (wh - b.height * s) / 2f)
+    }
+
+    fun cover(b: Bitmap, ww: Int, wh: Int, out: android.graphics.RectF) {
+        val s = max(ww / b.width.toFloat(), wh / b.height.toFloat())
+        val l = (ww - b.width * s) / 2f
+        val t = (wh - b.height * s) / 2f
+        out.set(l, t, l + b.width * s, t + b.height * s)
+    }
+
     fun ensure(ctx: Context) {
         val app = ctx.applicationContext
         // "Liquid" is two pictures: Obsidian in Dark mode, Pearl in Light mode

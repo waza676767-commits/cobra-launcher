@@ -110,15 +110,15 @@ class LibraryPage(private val home: HomeActivity) : ViewGroup(home), HasGlass {
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
         val bh = 46.dp.roundToInt()
-        bar.measure(MeasureSpec.makeMeasureSpec(w - 2 * 18.dp.roundToInt(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bh, MeasureSpec.EXACTLY))
+        bar.measure(MeasureSpec.makeMeasureSpec(minOf(w - 2 * 18.dp.roundToInt(), 640.dp.roundToInt()), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bh, MeasureSpec.EXACTLY))
         scroll.setPadding(0, bh + 22.dp.roundToInt(), 0, 24.dp.roundToInt())
         scroll.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         scroll.layout(0, 0, r - l, b - t)
-        val m = 18.dp.roundToInt()
-        bar.layout(m, 6.dp.roundToInt(), r - l - m, 6.dp.roundToInt() + bar.measuredHeight)
+        val m = (r - l - bar.measuredWidth) / 2
+        bar.layout(m, 6.dp.roundToInt(), m + bar.measuredWidth, 6.dp.roundToInt() + bar.measuredHeight)
     }
 
     fun invalidateGlass() {
@@ -173,20 +173,25 @@ class LibraryGrid(private val home: HomeActivity) : View(home), HasGlass {
 
     private val pad get() = 20.dp
     private val gap get() = 18.dp
-    private val tileSize get() = (width - pad * 2 - gap) / 2f
+    /** Two folders across on a phone; tablets fit as many ~190dp folders as the width allows. */
+    private fun colsFor(w: Int) = ((w - pad * 2) / 190.dp).toInt().coerceIn(2, 6)
+    private val cols get() = colsFor(width)
+    private val tileSize get() = (width - pad * 2 - gap * (cols - 1)) / cols
     private val rowH get() = tileSize + 30.dp
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val ts = (w - pad * 2 - gap) / 2f
-        val rows = (groups.size + 1) / 2
+        val n = colsFor(w)
+        val ts = (w - pad * 2 - gap * (n - 1)) / n
+        val rows = (groups.size + n - 1) / n
         setMeasuredDimension(w, (rows * (ts + 30.dp)).roundToInt())
     }
 
     private fun tileRect(i: Int, out: RectF) {
         val ts = tileSize
-        val x = pad + (i % 2) * (ts + gap)
-        val y = (i / 2) * rowH
+        val n = cols
+        val x = pad + (i % n) * (ts + gap)
+        val y = (i / n) * rowH
         out.set(x, y, x + ts, y + ts)
     }
 

@@ -42,6 +42,7 @@ import dev.mango.os.gfx.Glyphs
 import dev.mango.os.gfx.IconFactory
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import dev.mango.os.core.fitOrientation
 
 /**
  * Mango's lock screen. Shown over One UI's keyguard; swiping up asks the system to unlock
@@ -68,6 +69,7 @@ class LockActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fitOrientation()
         setShowWhenLocked(true)
         setTurnScreenOn(false)
         window.setDecorFitsSystemWindows(false)
@@ -336,10 +338,10 @@ class LockActivity : Activity() {
     class LockWallpaper(ctx: Context) : View(ctx) {
         private val p = Paint(Paint.FILTER_BITMAP_FLAG)
         private val shade = Paint()
-        private val dst = Rect()
+        private val dst = android.graphics.RectF()
         override fun onDraw(c: Canvas) {
-            dst.set(0, 0, width, height)
             val b = Backdrop.full
+            b?.let { Backdrop.cover(it, width, height, dst) }
             if (dev.mango.os.gfx.GlassPainter.recorder != null && Theme.liquid) Unit // debug snapshot: composited later
             else if (b == null) c.drawColor(Color.BLACK) else c.drawBitmap(b, null, dst, p)
             c.drawColor(0x1F000000)
@@ -460,7 +462,8 @@ class LockActivity : Activity() {
             rTorch.set(side, by, side + btn, by + btn)
             rCamera.set(w - side - btn, by, w - side, by + btn)
             rHint.set(side + btn, by, w - side - btn, by + btn)
-            val m = 12.dpi
+            // notifications and music: full width on phones, a centred 560dp column on tablets
+            val m = maxOf(12.dpi, (w - 560.dpi) / 2)
             var listBottom = by - 14.dpi
             if (media.visibility == View.VISIBLE) {
                 val mh = 86.dpi
